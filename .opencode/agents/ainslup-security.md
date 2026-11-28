@@ -1,7 +1,7 @@
 ---
 description: Auditoría estática de seguridad de AINSLUP, solo lectura
 mode: subagent
-model: amd/DeepSeek-V4.1-Flash#high
+model: nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b#thinking
 permissions:
   - action: "*"
     resource: "*"
