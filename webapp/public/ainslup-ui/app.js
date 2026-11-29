@@ -7,15 +7,17 @@
   const backend = window.AINSLUP_BACKEND;
 
   const MODELS = [
-    { id: 'auto', shortName: 'Automático', name: 'AINSLUP · Automático', badge: 'Recomendado', desc: 'El servidor elige el mejor modelo disponible para tu cuenta.', color: '#61d190' },
-    { id: 'Flash', shortName: 'Flash', name: 'AINSLUP · Flash', badge: 'Rápido', desc: 'Respuestas ágiles para tareas cotidianas.', color: '#f6c453' },
-    { id: 'Core', shortName: 'Core', name: 'AINSLUP · Core', badge: 'Equilibrado', desc: 'Equilibrio entre profundidad, calidad y velocidad.', color: '#8b78ff' },
-    { id: 'Think', shortName: 'Think', name: 'AINSLUP · Think', badge: 'Razonamiento', desc: 'Más esfuerzo de razonamiento para problemas complejos.', color: '#54b6ff' },
-    { id: 'Code', shortName: 'Code', name: 'AINSLUP · Code', badge: 'Código', desc: 'Especializado en programación y revisión de código.', color: '#61d190' },
-    { id: 'Research', shortName: 'Research', name: 'AINSLUP · Research', badge: 'Investigación', desc: 'Para análisis e investigación con fuentes.', color: '#c084fc' },
-    { id: 'Vision', shortName: 'Vision', name: 'AINSLUP · Vision', badge: 'Visual', desc: 'Modelo con capacidades de visión cuando el proveedor las admite.', color: '#fb7185' },
-    { id: 'Ultra', shortName: 'Ultra', name: 'AINSLUP · Ultra', badge: 'Avanzado', desc: 'Modelo avanzado; puede tener disponibilidad o coste distintos.', color: '#f97316' }
+    { id: 'auto', shortName: 'Automático', name: 'AINSLUP · Automático', badge: 'Adaptativo', desc: 'AINSLUP elige según tu tarea.', color: '#61d190' },
+    { id: 'think', shortName: 'Think', name: 'AINSLUP · Think', badge: 'Análisis', desc: 'Dedica más esfuerzo a problemas complejos.', color: '#a78bfa' },
+    { id: 'code', shortName: 'Code', name: 'AINSLUP · Code', badge: 'Código', desc: 'Prioriza programación y depuración.', color: '#54b6ff' },
+    { id: 'fast', shortName: 'Fast', name: 'AINSLUP · Fast', badge: 'Rápido', desc: 'Respuestas ágiles para tareas cotidianas.', color: '#f6c453' }
   ];
+  const REASONING_LEVELS = ['Ligero', 'Suave', 'Equilibrado', 'Alto', 'Profundo'];
+  function normalizeModeId(value) {
+    const id = String(value || 'auto').trim().toLowerCase();
+    if (MODELS.some(model => model.id === id)) return id;
+    return ({ flash: 'fast', core: 'auto', research: 'auto', vision: 'auto', ultra: 'think' })[id] || 'auto';
+  }
 
   const DEFAULT_LIBRARY = [
     { id: 'lib1', tag: 'Productividad', title: 'Planificador Semanal Deep Work', prompt: 'Organiza mi semana laboral en bloques de trabajo profundo de 90 minutos, reuniones agrupadas por la tarde y tiempo de revisión el viernes:' },
@@ -48,7 +50,6 @@
   let generationTimer = null;
   let generationController = null;
   let webSearchEnabled = false;
-  let deepThinkEnabled = false;
   let activeArtifact = null;
 
   const el = {
@@ -107,13 +108,14 @@
     insertPromptFromLibBtn: document.getElementById('insertPromptFromLibBtn'),
     createCodeArtifactDemoBtn: document.getElementById('createCodeArtifactDemoBtn'),
     webSearchToggle: document.getElementById('webSearchToggle'),
-    deepThinkToggle: document.getElementById('deepThinkToggle'),
     modelSelectorBtn: document.getElementById('modelSelectorBtn'),
     modelSelectorDropdown: document.getElementById('modelSelectorDropdown'),
     modelOptionsList: document.getElementById('modelOptionsList'),
     composerModelDot: document.getElementById('composerModelDot'),
     composerModelLabel: document.getElementById('composerModelLabel'),
-    dropdownThinkingSwitch: document.getElementById('dropdownThinkingSwitch'),
+    reasoningLevelSlider: document.getElementById('reasoningLevelSlider'),
+    reasoningLevelValue: document.getElementById('reasoningLevelValue'),
+    resetReasoningLevel: document.getElementById('resetReasoningLevel'),
     voiceBtn: document.getElementById('voiceBtn'),
     sendBtn: document.getElementById('sendBtn'),
     libraryGrid: document.getElementById('libraryGrid'),
@@ -186,7 +188,8 @@
         delete prefs.apiModel;
         return {
           chats: Array.isArray(parsed.chats) ? parsed.chats.filter(chat => chat && Array.isArray(chat.messages) && !String(chat.id).startsWith('chat_seed_')) : [],
-          selectedModelId: MODELS.some(model => model.id === parsed.selectedModelId) ? parsed.selectedModelId : 'auto',
+          selectedModelId: normalizeModeId(parsed.selectedModelId),
+          reasoningLevel: Math.max(1, Math.min(5, Number(parsed.reasoningLevel) || 4)),
           prefs,
           library: Array.isArray(parsed.library) ? parsed.library : DEFAULT_LIBRARY,
           images: Array.isArray(parsed.images) ? parsed.images : [],
@@ -201,6 +204,7 @@
     return {
       chats: [],
       selectedModelId: 'auto',
+      reasoningLevel: 4,
       prefs: { ...DEFAULT_PREFS },
       library: [...DEFAULT_LIBRARY],
       images: [],
@@ -371,16 +375,22 @@
     el.topModelName.textContent = selected.shortName;
     el.composerModelLabel.textContent = selected.name;
     el.composerModelDot.style.background = selected.color;
+    const level = Math.max(1, Math.min(5, Number(state.reasoningLevel) || 4));
+    el.reasoningLevelSlider.value = String(level);
+    el.reasoningLevelValue.textContent = REASONING_LEVELS[level - 1];
 
     el.modelOptionsList.innerHTML = '';
     MODELS.forEach(m => {
       const btn = document.createElement('button');
+      btn.type = 'button';
       btn.className = `model-option ${m.id === selected.id ? 'selected' : ''}`;
+      btn.setAttribute('aria-pressed', String(m.id === selected.id));
+      btn.setAttribute('aria-label', `${m.shortName}: ${m.desc}`);
       btn.innerHTML = `
-        <div>
+        <div class="model-option-copy">
           <div class="model-opt-name">
             <span class="model-dot" style="background:${m.color}"></span>
-            <span>${m.name}</span>
+            <span>${m.shortName}</span>
             <span class="model-opt-badge">${m.badge}</span>
           </div>
           <div class="model-opt-desc">${m.desc}</div>
@@ -389,27 +399,19 @@
       `;
       btn.addEventListener('click', () => {
         state.selectedModelId = m.id;
-        deepThinkEnabled = m.id === 'Think';
-        el.deepThinkToggle.classList.toggle('active', deepThinkEnabled);
-        el.deepThinkToggle.setAttribute('aria-pressed', String(deepThinkEnabled));
-        el.dropdownThinkingSwitch.checked = deepThinkEnabled;
+        if (currentChatId) {
+          const activeChat = isTemporaryChat
+            ? { id: currentChatId, modelId: m.id }
+            : state.chats.find(chat => chat.id === currentChatId);
+          if (activeChat) activeChat.modelId = m.id;
+        }
         saveState();
         renderModelSelector();
         el.modelSelectorDropdown.hidden = true;
-        showToast(`Modelo cambiado a ${m.name}`);
+        el.modelSelectorBtn.setAttribute('aria-expanded', 'false');
       });
       el.modelOptionsList.appendChild(btn);
     });
-  }
-
-  function setDeepThink(enabled) {
-    deepThinkEnabled = Boolean(enabled);
-    state.selectedModelId = deepThinkEnabled ? 'Think' : (state.selectedModelId === 'Think' ? 'auto' : state.selectedModelId);
-    saveState();
-    el.deepThinkToggle.classList.toggle('active', deepThinkEnabled);
-    el.deepThinkToggle.setAttribute('aria-pressed', String(deepThinkEnabled));
-    el.dropdownThinkingSwitch.checked = deepThinkEnabled;
-    renderModelSelector();
   }
 
   function switchView(viewName) {
@@ -446,11 +448,7 @@
     el.currentChatTitle.textContent = chat.title;
     el.workspaceLabel.textContent = chat.title;
     if (chat.modelId) {
-      state.selectedModelId = chat.modelId;
-      deepThinkEnabled = chat.modelId === 'Think';
-      el.deepThinkToggle.classList.toggle('active', deepThinkEnabled);
-      el.deepThinkToggle.setAttribute('aria-pressed', String(deepThinkEnabled));
-      el.dropdownThinkingSwitch.checked = deepThinkEnabled;
+      state.selectedModelId = normalizeModeId(chat.modelId);
       renderModelSelector();
     }
     renderMessages(chat.messages);
@@ -529,7 +527,7 @@
             <svg viewBox="0 0 28 28" fill="none"><path d="M14 4L16.5 11.5L24 14L16.5 16.5L14 24L11.5 16.5L4 14L11.5 11.5L14 4Z" fill="currentColor"/></svg>
           </div>
           <div class="assistant-content">
-            <div class="assistant-meta-line"><strong>AINSLUP</strong><span>· ${escapeHtml(msg.model || getSelectedModel().name)}</span></div>
+            <div class="assistant-meta-line"><strong>AINSLUP</strong><span>· ${escapeHtml(getSelectedModel().name)}</span></div>
             ${thinkingHtml}
             <div class="assistant-prose">${formatMarkdown(msg.text)}</div>
             <div class="msg-actions">
@@ -676,7 +674,9 @@
         headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json', Accept: streamReply ? 'text/event-stream' : 'application/json' },
         body: JSON.stringify({
           messages,
-          xens_model: deepThinkEnabled ? 'Think' : state.selectedModelId,
+          xens_model: state.selectedModelId,
+          xens_mode: state.selectedModelId,
+          reasoning_level: state.reasoningLevel,
           tool_mode: needsWebTools,
           web_search: needsWebTools,
           client_now: new Date().toISOString(),
@@ -746,7 +746,7 @@
       if (/^(web_search|calculator|get_current_time|generate_image)$/i.test(replyText)) {
         throw new Error('AINSLUP no terminó la herramienta solicitada. Regenera la respuesta para intentarlo otra vez.');
       }
-      const assistantMsg = { role: 'assistant', model: data.model || model.name, text: replyText, time: Date.now() };
+      const assistantMsg = { role: 'assistant', model: model.name, text: replyText, time: Date.now() };
       chat.messages.push(assistantMsg);
       if (isTemporaryChat) state._tempMessages = chat.messages;
       if (!isTemporaryChat) saveState();
@@ -947,10 +947,22 @@
       el.webSearchToggle.classList.toggle('active', webSearchEnabled);
       el.webSearchToggle.setAttribute('aria-pressed', String(webSearchEnabled));
     });
-    el.deepThinkToggle.addEventListener('click', () => setDeepThink(!deepThinkEnabled));
-    el.dropdownThinkingSwitch.addEventListener('change', (e) => setDeepThink(e.target.checked));
+    const updateReasoningLevel = () => {
+      state.reasoningLevel = Math.max(1, Math.min(5, Number(el.reasoningLevelSlider.value) || 4));
+      el.reasoningLevelValue.textContent = REASONING_LEVELS[state.reasoningLevel - 1];
+      saveState();
+    };
+    el.reasoningLevelSlider.addEventListener('input', updateReasoningLevel);
+    el.resetReasoningLevel.addEventListener('click', () => {
+      el.reasoningLevelSlider.value = '4';
+      updateReasoningLevel();
+    });
 
-    el.modelSelectorBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePopover(el.modelSelectorDropdown); });
+    el.modelSelectorBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      togglePopover(el.modelSelectorDropdown);
+      el.modelSelectorBtn.setAttribute('aria-expanded', String(!el.modelSelectorDropdown.hidden));
+    });
     el.plusMenuBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePopover(el.plusMenu); });
     el.userProfileBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePopover(el.userPopover); });
     el.menuConnectBtn.addEventListener('click', () => { el.userPopover.hidden = true; openAuthModal(); });
