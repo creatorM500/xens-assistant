@@ -111,6 +111,9 @@
     modelSelectorBtn: document.getElementById('modelSelectorBtn'),
     modelSelectorDropdown: document.getElementById('modelSelectorDropdown'),
     modelOptionsList: document.getElementById('modelOptionsList'),
+    modePickerButton: document.getElementById('modePickerButton'),
+    selectedModeLabel: document.getElementById('selectedModeLabel'),
+    dropdownModelDot: document.getElementById('dropdownModelDot'),
     composerModelDot: document.getElementById('composerModelDot'),
     composerModelLabel: document.getElementById('composerModelLabel'),
     reasoningLevelSlider: document.getElementById('reasoningLevelSlider'),
@@ -375,9 +378,15 @@
     el.topModelName.textContent = selected.shortName;
     el.composerModelLabel.textContent = selected.name;
     el.composerModelDot.style.background = selected.color;
+    el.selectedModeLabel.textContent = selected.shortName;
+    el.dropdownModelDot.style.background = selected.color;
+    el.modePickerButton.setAttribute('aria-label', `Modo seleccionado: ${selected.shortName}. Cambiar modo.`);
     const level = Math.max(1, Math.min(5, Number(state.reasoningLevel) || 4));
     el.reasoningLevelSlider.value = String(level);
     el.reasoningLevelValue.textContent = REASONING_LEVELS[level - 1];
+    el.reasoningLevelSlider.style.setProperty('--reasoning-progress', `${((level - 1) / 4) * 100}%`);
+    el.modelOptionsList.hidden = true;
+    el.modePickerButton.setAttribute('aria-expanded', 'false');
 
     el.modelOptionsList.innerHTML = '';
     MODELS.forEach(m => {
@@ -387,14 +396,8 @@
       btn.setAttribute('aria-pressed', String(m.id === selected.id));
       btn.setAttribute('aria-label', `${m.shortName}: ${m.desc}`);
       btn.innerHTML = `
-        <div class="model-option-copy">
-          <div class="model-opt-name">
-            <span class="model-dot" style="background:${m.color}"></span>
-            <span>${m.shortName}</span>
-            <span class="model-opt-badge">${m.badge}</span>
-          </div>
-          <div class="model-opt-desc">${m.desc}</div>
-        </div>
+        <span class="model-dot" style="background:${m.color}"></span>
+        <span class="model-opt-name">${m.shortName}</span>
         <span class="model-opt-check">${m.id === selected.id ? '✓' : ''}</span>
       `;
       btn.addEventListener('click', () => {
@@ -407,8 +410,6 @@
         }
         saveState();
         renderModelSelector();
-        el.modelSelectorDropdown.hidden = true;
-        el.modelSelectorBtn.setAttribute('aria-expanded', 'false');
       });
       el.modelOptionsList.appendChild(btn);
     });
@@ -953,6 +954,11 @@
       saveState();
     };
     el.reasoningLevelSlider.addEventListener('input', updateReasoningLevel);
+    el.modePickerButton.addEventListener('click', (e) => {
+      e.stopPropagation();
+      el.modelOptionsList.hidden = !el.modelOptionsList.hidden;
+      el.modePickerButton.setAttribute('aria-expanded', String(!el.modelOptionsList.hidden));
+    });
     el.resetReasoningLevel.addEventListener('click', () => {
       el.reasoningLevelSlider.value = '4';
       updateReasoningLevel();

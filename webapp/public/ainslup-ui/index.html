@@ -321,31 +321,20 @@
                         </button>
 
                         <div class="model-dropdown" id="modelSelectorDropdown" hidden>
-                          <div class="model-dropdown-head">
-                            <div>
-                              <span class="model-dropdown-title">Inteligencia</span>
-                              <span class="model-head-sub">Elige cómo quieres que responda</span>
-                            </div>
+                          <div class="reasoning-summary">
+                            <strong class="reasoning-level-value" id="reasoningLevelValue">Alto</strong>
+                            <button type="button" class="reasoning-reset" id="resetReasoningLevel" aria-label="Restablecer nivel de pensamiento" title="Restablecer nivel">
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/></svg>
+                            </button>
                           </div>
-                          <div class="model-options-list" id="modelOptionsList" role="group" aria-label="Modo de inteligencia"></div>
-                          <div class="model-dropdown-footer">
-                            <div class="intelligence-heading">
-                              <div>
-                                <div class="thinking-title">Nivel de pensamiento</div>
-                                <div class="thinking-desc" id="reasoningLevelDescription">Más análisis puede tardar más y usar más créditos.</div>
-                              </div>
-                              <div class="reasoning-level-actions">
-                                <strong class="reasoning-level-value" id="reasoningLevelValue">Alto</strong>
-                                <button type="button" class="reasoning-reset" id="resetReasoningLevel" aria-label="Restablecer nivel de pensamiento" title="Restablecer nivel">
-                                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/></svg>
-                                </button>
-                              </div>
-                            </div>
-                            <div class="reasoning-slider-wrap">
-                              <span class="reasoning-slider-end">Ligero</span>
-                              <input id="reasoningLevelSlider" class="reasoning-slider" type="range" min="1" max="5" step="1" value="4" aria-label="Nivel de pensamiento" />
-                              <span class="reasoning-slider-end">Profundo</span>
-                            </div>
+                          <button type="button" class="compact-mode-trigger" id="modePickerButton" aria-expanded="false" aria-controls="modelOptionsList">
+                            <span class="model-dot" id="dropdownModelDot"></span>
+                            <span id="selectedModeLabel">Automático</span>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                          </button>
+                          <div class="model-options-list" id="modelOptionsList" role="group" aria-label="Modo de inteligencia" hidden></div>
+                          <div class="reasoning-slider-wrap">
+                            <input id="reasoningLevelSlider" class="reasoning-slider" type="range" min="1" max="5" step="1" value="4" aria-label="Nivel de pensamiento" />
                             <div class="reasoning-slider-scale" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
                           </div>
                         </div>
