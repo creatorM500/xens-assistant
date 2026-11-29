@@ -873,14 +873,21 @@ async function tryStream(url:string,key:string,mdl:string,messages:any,tools:any
     : conversationMessages;
   const payload:any={model:mdl,messages:normalizedMessages,temperature:0.3,max_tokens:2000,stream:true,stream_options:{include_usage:true}}; if(Array.isArray(tools)&&tools.length>0) payload.tools=tools.slice(0,32);
   const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(), 25000);
+  const provider=url.includes("radeon-global")?"Radeon":url.includes("openrouter.ai")?"OpenRouter":url.includes("mistral.ai")?"Mistral":"unknown";
   try{
     const r=await fetch(url,{method:"POST",headers:{authorization:`Bearer ${key}`,"content-type":"application/json"},body:JSON.stringify(payload), signal: ctrl.signal});
-    if(r.status>=400 || !r.body){ try{ await r.cancel(); }catch{} clearTimeout(t); return null; }
+    if(r.status>=400 || !r.body){
+      console.warn("LLM stream provider rejected request",{provider,model:mdl,status:r.status,hasBody:Boolean(r.body),requestId:r.headers.get("x-request-id")??r.headers.get("request-id")??undefined});
+      try{ await r.cancel(); }catch{} clearTimeout(t); return null;
+    }
     // Passthrough directo del body nativo (el re-empaquetado manual con
     // ReadableStream rompía la entrega en este runtime: 200 vacío).
     clearTimeout(t);
     return new Response(meterProviderStream(r.body,caller,mdl),{headers:{"content-type":"text/event-stream", "cache-control":"no-cache", ...CORS}});
-  }catch{ clearTimeout(t); return null; }
+  }catch(error){
+    console.warn("LLM stream provider request failed",{provider,model:mdl,errorName:error instanceof Error?error.name:"UnknownError"});
+    clearTimeout(t); return null;
+  }
 }
 async function handleChatStream(messages:any, tools:any, tier:string, requestedModel:string="",caller:any): Promise<Response>{
   const base = requestedModel || (DEFAULT_MODELS[tier] ?? DEFAULT_MODELS.free);
@@ -908,6 +915,7 @@ async function handleChatStream(messages:any, tools:any, tier:string, requestedM
     const s=await tryStream(c.url,c.key,c.mdl,messages,tools,caller);
     if(s) return s;
   }
+  console.error("All LLM stream provider attempts failed",{tier,model:base,attempts:cands.length});
   return json(502,{error:"All stream models failed"});
 }
 async function handleDeactivate(req:Request): Promise<Response>{
