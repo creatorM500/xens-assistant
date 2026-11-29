@@ -951,6 +951,7 @@
     const updateReasoningLevel = () => {
       state.reasoningLevel = Math.max(1, Math.min(5, Number(el.reasoningLevelSlider.value) || 4));
       el.reasoningLevelValue.textContent = REASONING_LEVELS[state.reasoningLevel - 1];
+      el.reasoningLevelSlider.style.setProperty('--reasoning-progress', `${((state.reasoningLevel - 1) / 4) * 100}%`);
       saveState();
     };
     el.reasoningLevelSlider.addEventListener('input', updateReasoningLevel);
