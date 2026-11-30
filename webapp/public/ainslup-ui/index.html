@@ -312,9 +312,10 @@
 
                     <div class="toolbar-right">
                       <div class="relative-wrap">
-                        <button class="claude-model-trigger" id="modelSelectorBtn" aria-expanded="false" aria-controls="modelSelectorDropdown">
+                        <button class="claude-model-trigger" id="modelSelectorBtn" aria-expanded="false" aria-controls="modelSelectorDropdown modeSelectorDropdown">
                           <span class="model-dot" id="composerModelDot"></span>
                           <span id="composerModelLabel">AINSLUP · Automático</span>
+                          <span class="composer-effort-label" id="composerEffortLabel">Alto</span>
                           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <polyline points="6 9 12 15 18 9"></polyline>
                           </svg>
@@ -332,11 +333,17 @@
                             <span id="selectedModeLabel">Automático</span>
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                           </button>
-                          <div class="model-options-list" id="modelOptionsList" role="group" aria-label="Modo de inteligencia" hidden></div>
                           <div class="reasoning-slider-wrap">
-                            <input id="reasoningLevelSlider" class="reasoning-slider" type="range" min="1" max="5" step="1" value="4" aria-label="Nivel de pensamiento" />
+                            <input id="reasoningLevelSlider" class="reasoning-slider" type="range" min="1" max="5" step="1" value="4" aria-label="Nivel de pensamiento" title="Selecciona el esfuerzo" />
                             <div class="reasoning-slider-scale" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
                           </div>
+                        </div>
+                        <div class="mode-selector-dropdown" id="modeSelectorDropdown" hidden>
+                          <div class="mode-selector-heading">
+                            <strong>Seleccionar modo</strong>
+                            <span>Elige cómo responde AINSLUP</span>
+                          </div>
+                          <div class="model-options-list" id="modelOptionsList" role="group" aria-label="Modo de inteligencia"></div>
                         </div>
                       </div>
 

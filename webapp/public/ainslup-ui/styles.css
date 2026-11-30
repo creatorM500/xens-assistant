@@ -301,6 +301,7 @@ button { cursor: pointer; border: none; background: none; }
 }
 .claude-model-trigger:hover { background: var(--bg-hover); color: var(--text-primary); border-color: var(--border-default); }
 .claude-model-trigger svg { width: 13px; height: 13px; }
+.composer-effort-label { color: var(--text-muted); font-size: .72rem; font-weight: 500; white-space: nowrap; }
 .model-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-light); }
 .model-dropdown { position: absolute; bottom: calc(100% + 10px); right: 0; width: min(270px, calc(100vw - 24px)); background: #242424; border: 1px solid rgba(255,255,255,.09); border-radius: 20px; box-shadow: 0 10px 34px rgba(0,0,0,.34); padding: 8px 12px; z-index: 60; }
 .reasoning-summary { height: 22px; position: relative; display: flex; align-items: center; justify-content: center; }
@@ -312,13 +313,19 @@ button { cursor: pointer; border: none; background: none; }
 .compact-mode-trigger:hover { color: #fff; }
 .compact-mode-trigger .model-dot { width: 6px; height: 6px; }
 .compact-mode-trigger svg { width: 12px; height: 12px; opacity: .72; }
-.model-options-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; padding: 7px 0 3px; }
+.mode-selector-dropdown { position: absolute; bottom: calc(100% + 10px); right: 0; width: min(260px, calc(100vw - 24px)); max-height: min(62vh, 430px); overflow-y: auto; overscroll-behavior: contain; background: #242424; border: 1px solid rgba(255,255,255,.09); border-radius: 18px; box-shadow: 0 10px 34px rgba(0,0,0,.34); padding: 8px; z-index: 61; }
+.mode-selector-heading { display: grid; gap: 3px; padding: 1px 2px 6px; }
+.mode-selector-heading strong { color: var(--text-primary); font-size: .84rem; font-weight: 650; }
+.mode-selector-heading span { color: var(--text-muted); font-size: .72rem; }
+.model-options-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .model-options-list[hidden] { display: none; }
-.model-option { min-width: 0; height: 34px; padding: 0 9px; border: 1px solid rgba(255,255,255,.07); border-radius: 9px; display: flex; align-items: center; gap: 7px; text-align: left; background: rgba(255,255,255,.025); color: var(--text-secondary); transition: background .15s, border-color .15s, color .15s; }
+.model-option { min-width: 0; min-height: 26px; padding: 0 8px; border: 1px solid transparent; border-radius: 9px; display: flex; align-items: center; gap: 8px; text-align: left; background: transparent; color: var(--text-secondary); transition: background .15s, border-color .15s, color .15s; }
 .model-option:hover { background: rgba(255,255,255,.07); color: var(--text-primary); }
 .model-option.selected { background: rgba(167,139,250,.13); border-color: rgba(167,139,250,.42); color: var(--text-primary); }
 .model-option .model-dot { flex: 0 0 7px; }
-.model-opt-name { min-width: 0; flex: 1; font-size: .77rem; font-weight: 600; }
+.model-option-copy { min-width: 0; flex: 1; display: grid; gap: 1px; }
+.model-opt-name { min-width: 0; font-size: .8rem; font-weight: 600; }
+.model-opt-desc { font-size: .65rem; line-height: 1.2; color: var(--text-muted); }
 .model-opt-check { flex: 0 0 auto; color: #b794f6; font-weight: 700; font-size: .83rem; }
 .reasoning-slider-wrap { height: 36px; position: relative; margin-top: 0; }
 .reasoning-slider { position: relative; z-index: 2; appearance: none; display: block; width: 100%; height: 36px; margin: 0; padding: 0; background: transparent; cursor: pointer; }
@@ -562,7 +569,8 @@ kbd { font-family: var(--font-mono); font-size: 0.72rem; padding: 3px 7px; borde
   .subview { padding: 18px 14px; }
   .subview-header { align-items: flex-start; flex-direction: column; }
   .image-studio-bar input { min-width: 100%; }
-  .model-dropdown { width: min(270px, calc(100vw - 24px)); right: -8px; }
+  .model-dropdown, .mode-selector-dropdown { right: -8px; }
+  .mode-selector-dropdown { width: min(260px, calc(100vw - 24px)); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }

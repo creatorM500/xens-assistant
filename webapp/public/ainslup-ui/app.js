@@ -12,7 +12,7 @@
     { id: 'code', shortName: 'Code', name: 'AINSLUP · Code', badge: 'Código', desc: 'Prioriza programación y depuración.', color: '#54b6ff' },
     { id: 'fast', shortName: 'Fast', name: 'AINSLUP · Fast', badge: 'Rápido', desc: 'Respuestas ágiles para tareas cotidianas.', color: '#f6c453' }
   ];
-  const REASONING_LEVELS = ['Ligero', 'Suave', 'Equilibrado', 'Alto', 'Profundo'];
+  const REASONING_LEVELS = ['Ligero', 'Suave', 'Equilibrado', 'Alto', 'Muy alto'];
   function normalizeModeId(value) {
     const id = String(value || 'auto').trim().toLowerCase();
     if (MODELS.some(model => model.id === id)) return id;
@@ -110,12 +110,14 @@
     webSearchToggle: document.getElementById('webSearchToggle'),
     modelSelectorBtn: document.getElementById('modelSelectorBtn'),
     modelSelectorDropdown: document.getElementById('modelSelectorDropdown'),
+    modeSelectorDropdown: document.getElementById('modeSelectorDropdown'),
     modelOptionsList: document.getElementById('modelOptionsList'),
     modePickerButton: document.getElementById('modePickerButton'),
     selectedModeLabel: document.getElementById('selectedModeLabel'),
     dropdownModelDot: document.getElementById('dropdownModelDot'),
     composerModelDot: document.getElementById('composerModelDot'),
     composerModelLabel: document.getElementById('composerModelLabel'),
+    composerEffortLabel: document.getElementById('composerEffortLabel'),
     reasoningLevelSlider: document.getElementById('reasoningLevelSlider'),
     reasoningLevelValue: document.getElementById('reasoningLevelValue'),
     resetReasoningLevel: document.getElementById('resetReasoningLevel'),
@@ -380,12 +382,13 @@
     el.composerModelDot.style.background = selected.color;
     el.selectedModeLabel.textContent = selected.shortName;
     el.dropdownModelDot.style.background = selected.color;
-    el.modePickerButton.setAttribute('aria-label', `Modo seleccionado: ${selected.shortName}. Cambiar modo.`);
+    el.modePickerButton.setAttribute('aria-label', `Modo seleccionado: ${selected.shortName}. Abrir selector de modo.`);
     const level = Math.max(1, Math.min(5, Number(state.reasoningLevel) || 4));
     el.reasoningLevelSlider.value = String(level);
     el.reasoningLevelValue.textContent = REASONING_LEVELS[level - 1];
+    el.composerEffortLabel.textContent = REASONING_LEVELS[level - 1];
     el.reasoningLevelSlider.style.setProperty('--reasoning-progress', `${((level - 1) / 4) * 100}%`);
-    el.modelOptionsList.hidden = true;
+    el.modeSelectorDropdown.hidden = true;
     el.modePickerButton.setAttribute('aria-expanded', 'false');
 
     el.modelOptionsList.innerHTML = '';
@@ -397,7 +400,10 @@
       btn.setAttribute('aria-label', `${m.shortName}: ${m.desc}`);
       btn.innerHTML = `
         <span class="model-dot" style="background:${m.color}"></span>
-        <span class="model-opt-name">${m.shortName}</span>
+        <span class="model-option-copy">
+          <span class="model-opt-name">${m.shortName}</span>
+          ${m.id === 'auto' ? '<span class="model-opt-desc">Selección recomendada</span>' : ''}
+        </span>
         <span class="model-opt-check">${m.id === selected.id ? '✓' : ''}</span>
       `;
       btn.addEventListener('click', () => {
@@ -410,6 +416,9 @@
         }
         saveState();
         renderModelSelector();
+        el.modelSelectorDropdown.hidden = true;
+        el.modeSelectorDropdown.hidden = true;
+        el.modelSelectorBtn.setAttribute('aria-expanded', 'false');
       });
       el.modelOptionsList.appendChild(btn);
     });
@@ -951,14 +960,18 @@
     const updateReasoningLevel = () => {
       state.reasoningLevel = Math.max(1, Math.min(5, Number(el.reasoningLevelSlider.value) || 4));
       el.reasoningLevelValue.textContent = REASONING_LEVELS[state.reasoningLevel - 1];
+      el.composerEffortLabel.textContent = REASONING_LEVELS[state.reasoningLevel - 1];
       el.reasoningLevelSlider.style.setProperty('--reasoning-progress', `${((state.reasoningLevel - 1) / 4) * 100}%`);
       saveState();
     };
     el.reasoningLevelSlider.addEventListener('input', updateReasoningLevel);
     el.modePickerButton.addEventListener('click', (e) => {
       e.stopPropagation();
-      el.modelOptionsList.hidden = !el.modelOptionsList.hidden;
-      el.modePickerButton.setAttribute('aria-expanded', String(!el.modelOptionsList.hidden));
+      el.modelSelectorDropdown.hidden = true;
+      const willOpen = el.modeSelectorDropdown.hidden;
+      el.modeSelectorDropdown.hidden = !willOpen;
+      el.modePickerButton.setAttribute('aria-expanded', String(willOpen));
+      el.modelSelectorBtn.setAttribute('aria-expanded', 'false');
     });
     el.resetReasoningLevel.addEventListener('click', () => {
       el.reasoningLevelSlider.value = '4';
@@ -1038,9 +1051,11 @@
     });
 
     document.addEventListener('click', (e) => {
-      [el.modelSelectorDropdown, el.plusMenu, el.userPopover].forEach(pop => {
+      [el.modelSelectorDropdown, el.modeSelectorDropdown, el.plusMenu, el.userPopover].forEach(pop => {
         if (!pop.hidden && !pop.contains(e.target)) pop.hidden = true;
       });
+      if (el.modelSelectorDropdown.hidden) el.modelSelectorBtn.setAttribute('aria-expanded', 'false');
+      if (el.modeSelectorDropdown.hidden) el.modePickerButton.setAttribute('aria-expanded', 'false');
     });
 
     el.uploadFileBtn.addEventListener('click', () => {
@@ -1302,7 +1317,8 @@
 
   function togglePopover(target) {
     const willOpen = target.hidden;
-    [el.modelSelectorDropdown, el.plusMenu, el.userPopover].forEach(p => p.hidden = true);
+    [el.modelSelectorDropdown, el.modeSelectorDropdown, el.plusMenu, el.userPopover].forEach(p => p.hidden = true);
+    el.modePickerButton.setAttribute('aria-expanded', 'false');
     target.hidden = !willOpen;
   }
 
