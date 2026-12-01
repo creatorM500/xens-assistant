@@ -269,8 +269,8 @@
                   <textarea
                     id="promptInput"
                     rows="1"
-                    placeholder="Escribe una tarea para AINSLUP..."
-                    aria-label="Escribe una tarea para AINSLUP"
+                    placeholder="Pregunta a AINSLUP"
+                    aria-label="Pregunta a AINSLUP"
                   ></textarea>
 
                   <div class="composer-toolbar">
@@ -299,49 +299,50 @@
                         <input type="file" id="fileInput" multiple hidden accept="image/*,.txt,.md,.json,.csv,.js,.py,.html,.css,.pdf" />
                       </div>
 
-                      <button class="mode-chip" id="webSearchToggle" aria-pressed="false" title="La búsqueda web no está conectada en esta vista previa">
+                      <span class="composer-icon-btn web-search-indicator" role="img" aria-label="Búsqueda web siempre activa" title="Búsqueda web siempre activa">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                           <circle cx="12" cy="12" r="10"></circle>
                           <line x1="2" y1="12" x2="22" y2="12"></line>
                           <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
                         </svg>
-                        <span>Web</span>
-                      </button>
+                      </span>
 
                     </div>
 
                     <div class="toolbar-right">
                       <div class="relative-wrap">
-                        <button class="claude-model-trigger" id="modelSelectorBtn" aria-expanded="false" aria-controls="modelSelectorDropdown modeSelectorDropdown">
-                          <span class="model-dot" id="composerModelDot"></span>
-                          <span id="composerModelLabel">AINSLUP · Automático</span>
-                          <span class="composer-effort-label" id="composerEffortLabel">Alto</span>
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <polyline points="6 9 12 15 18 9"></polyline>
-                          </svg>
+                        <button class="claude-model-trigger" id="modelSelectorBtn" aria-expanded="false" aria-controls="reasoningDropdown" title="Elegir esfuerzo y modelo">
+                          <span class="selector-effort" id="selectorEffortValue">Muy alto</span>
+                          <span class="selector-divider" aria-hidden="true">/</span>
+                          <span class="selector-model"><span id="composerModelLabel">Automático</span><svg class="selector-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
                         </button>
 
-                        <div class="model-dropdown" id="modelSelectorDropdown" hidden>
-                          <div class="reasoning-summary">
-                            <strong class="reasoning-level-value" id="reasoningLevelValue">Alto</strong>
+                        <div class="reasoning-dropdown" id="reasoningDropdown" hidden>
+                          <div class="reasoning-heading">
+                            <strong class="reasoning-level-value" id="reasoningLevelValue">Muy alto</strong>
+                            <button type="button" class="reasoning-model-link" id="reasoningModelBtn" aria-expanded="false" aria-controls="modelSelectorDropdown" title="Elegir modelo">
+                              <span id="reasoningModelName">Automático</span>
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                            </button>
                             <button type="button" class="reasoning-reset" id="resetReasoningLevel" aria-label="Restablecer nivel de pensamiento" title="Restablecer nivel">
                               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/></svg>
                             </button>
                           </div>
-                          <button type="button" class="compact-mode-trigger" id="modePickerButton" aria-expanded="false" aria-controls="modelOptionsList">
-                            <span class="model-dot" id="dropdownModelDot"></span>
-                            <span id="selectedModeLabel">Automático</span>
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-                          </button>
                           <div class="reasoning-slider-wrap">
-                            <input id="reasoningLevelSlider" class="reasoning-slider" type="range" min="1" max="5" step="1" value="4" aria-label="Nivel de pensamiento" title="Selecciona el esfuerzo" />
+                            <input id="reasoningLevelSlider" class="reasoning-slider" type="range" min="1" max="5" step="1" value="4" aria-label="Nivel de pensamiento" />
                             <div class="reasoning-slider-scale" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
                           </div>
                         </div>
-                        <div class="mode-selector-dropdown" id="modeSelectorDropdown" hidden>
-                          <div class="mode-selector-heading">
-                            <strong>Seleccionar modo</strong>
-                            <span>Elige cómo responde AINSLUP</span>
+
+                        <div class="model-dropdown" id="modelSelectorDropdown" hidden>
+                          <div class="model-dropdown-head">
+                            <div>
+                              <span class="model-dropdown-title">Seleccionar modelo</span>
+                            </div>
+                          </div>
+                          <div class="model-default-head">
+                            <strong>Predeterminado</strong>
+                            <span>Selección recomendada de modelos</span>
                           </div>
                           <div class="model-options-list" id="modelOptionsList" role="group" aria-label="Modo de inteligencia"></div>
                         </div>
@@ -371,10 +372,10 @@
 
                 <div class="composer-footer">
                   <span class="helper-hint">Enter para enviar · Shift+Enter para nueva línea</span>
-                  <span class="disclaimer">AINSLUP puede cometer errores. Revisa la información importante.</span>
                 </div>
               </div>
             </div>
+            <p class="chat-disclaimer">AINSLUP puede cometer errores. Revisa la información importante.</p>
           </section>
 
           <section class="view-section subview" id="view-library" hidden>

@@ -12,7 +12,7 @@
     { id: 'code', shortName: 'Code', name: 'AINSLUP · Code', badge: 'Código', desc: 'Prioriza programación y depuración.', color: '#54b6ff' },
     { id: 'fast', shortName: 'Fast', name: 'AINSLUP · Fast', badge: 'Rápido', desc: 'Respuestas ágiles para tareas cotidianas.', color: '#f6c453' }
   ];
-  const REASONING_LEVELS = ['Ligero', 'Suave', 'Equilibrado', 'Alto', 'Muy alto'];
+  const REASONING_LEVELS = ['Ligero', 'Suave', 'Equilibrado', 'Muy alto', 'Profundo'];
   function normalizeModeId(value) {
     const id = String(value || 'auto').trim().toLowerCase();
     if (MODELS.some(model => model.id === id)) return id;
@@ -49,7 +49,6 @@
   let isPreparingSend = false;
   let generationTimer = null;
   let generationController = null;
-  let webSearchEnabled = false;
   let activeArtifact = null;
 
   const el = {
@@ -107,17 +106,14 @@
     fileInput: document.getElementById('fileInput'),
     insertPromptFromLibBtn: document.getElementById('insertPromptFromLibBtn'),
     createCodeArtifactDemoBtn: document.getElementById('createCodeArtifactDemoBtn'),
-    webSearchToggle: document.getElementById('webSearchToggle'),
     modelSelectorBtn: document.getElementById('modelSelectorBtn'),
     modelSelectorDropdown: document.getElementById('modelSelectorDropdown'),
-    modeSelectorDropdown: document.getElementById('modeSelectorDropdown'),
     modelOptionsList: document.getElementById('modelOptionsList'),
-    modePickerButton: document.getElementById('modePickerButton'),
-    selectedModeLabel: document.getElementById('selectedModeLabel'),
-    dropdownModelDot: document.getElementById('dropdownModelDot'),
-    composerModelDot: document.getElementById('composerModelDot'),
     composerModelLabel: document.getElementById('composerModelLabel'),
-    composerEffortLabel: document.getElementById('composerEffortLabel'),
+    selectorEffortValue: document.getElementById('selectorEffortValue'),
+    reasoningModelBtn: document.getElementById('reasoningModelBtn'),
+    reasoningDropdown: document.getElementById('reasoningDropdown'),
+    reasoningModelName: document.getElementById('reasoningModelName'),
     reasoningLevelSlider: document.getElementById('reasoningLevelSlider'),
     reasoningLevelValue: document.getElementById('reasoningLevelValue'),
     resetReasoningLevel: document.getElementById('resetReasoningLevel'),
@@ -378,32 +374,29 @@
   function renderModelSelector() {
     const selected = getSelectedModel();
     el.topModelName.textContent = selected.shortName;
-    el.composerModelLabel.textContent = selected.name;
-    el.composerModelDot.style.background = selected.color;
-    el.selectedModeLabel.textContent = selected.shortName;
-    el.dropdownModelDot.style.background = selected.color;
-    el.modePickerButton.setAttribute('aria-label', `Modo seleccionado: ${selected.shortName}. Abrir selector de modo.`);
+    el.composerModelLabel.textContent = selected.shortName;
     const level = Math.max(1, Math.min(5, Number(state.reasoningLevel) || 4));
     el.reasoningLevelSlider.value = String(level);
     el.reasoningLevelValue.textContent = REASONING_LEVELS[level - 1];
-    el.composerEffortLabel.textContent = REASONING_LEVELS[level - 1];
-    el.reasoningLevelSlider.style.setProperty('--reasoning-progress', `${((level - 1) / 4) * 100}%`);
-    el.modeSelectorDropdown.hidden = true;
-    el.modePickerButton.setAttribute('aria-expanded', 'false');
+    el.selectorEffortValue.textContent = REASONING_LEVELS[level - 1];
+    el.reasoningModelName.textContent = selected.shortName;
 
     el.modelOptionsList.innerHTML = '';
     MODELS.forEach(m => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `model-option ${m.id === selected.id ? 'selected' : ''}`;
+      btn.className = `model-option ${m.id === selected.id ? 'selected' : ''} ${m.id === 'auto' ? 'model-option-auto' : 'model-option-compact'}`;
       btn.setAttribute('aria-pressed', String(m.id === selected.id));
       btn.setAttribute('aria-label', `${m.shortName}: ${m.desc}`);
       btn.innerHTML = `
-        <span class="model-dot" style="background:${m.color}"></span>
-        <span class="model-option-copy">
-          <span class="model-opt-name">${m.shortName}</span>
-          ${m.id === 'auto' ? '<span class="model-opt-desc">Selección recomendada</span>' : ''}
-        </span>
+        <div class="model-option-copy">
+          <div class="model-opt-name">
+            <span class="model-dot" style="background:${m.color}"></span>
+            <span>${m.shortName}</span>
+            <span class="model-opt-badge">${m.badge}</span>
+          </div>
+          <div class="model-opt-desc">${m.desc}</div>
+        </div>
         <span class="model-opt-check">${m.id === selected.id ? '✓' : ''}</span>
       `;
       btn.addEventListener('click', () => {
@@ -417,7 +410,7 @@
         saveState();
         renderModelSelector();
         el.modelSelectorDropdown.hidden = true;
-        el.modeSelectorDropdown.hidden = true;
+        el.reasoningModelBtn.setAttribute('aria-expanded', 'false');
         el.modelSelectorBtn.setAttribute('aria-expanded', 'false');
       });
       el.modelOptionsList.appendChild(btn);
@@ -434,10 +427,23 @@
     closeMobileSidebar();
   }
 
+  function updateWelcomeGreeting() {
+    const hour = new Date().getHours();
+    const name = (state.prefs.userName || '').trim();
+    const personalized = name ? `, ${name}` : '';
+    const greetings = hour < 12
+      ? [`Buenos días${personalized}. ¿Por dónde empezamos?`, `¿Qué te gustaría resolver esta mañana${personalized}?`, `¿Qué tienes en mente${personalized}?`]
+      : hour < 19
+        ? [`Buenas tardes${personalized}. ¿En qué trabajamos?`, `¿Por dónde empezamos${personalized}?`, `¿Qué tienes en mente${personalized}?`]
+        : [`Buenas noches${personalized}. ¿En qué te ayudo?`, `¿Qué te gustaría resolver hoy${personalized}?`, `Listo cuando quieras${personalized}.`];
+    el.heroGreeting.textContent = greetings[Math.floor(Math.random() * greetings.length)];
+  }
+
   function startNewChat(focusInput = true) {
     currentChatId = null;
     if (isTemporaryChat) state._tempMessages = [];
     switchView('chat');
+    updateWelcomeGreeting();
     el.currentChatTitle.textContent = isTemporaryChat ? 'Chat temporal' : 'Nueva conversación';
     el.workspaceLabel.textContent = isTemporaryChat ? 'Sesión temporal' : 'Conversación actual';
     el.messagesList.innerHTML = '';
@@ -675,7 +681,7 @@
         { role: 'system', content: systemParts.join('\n') },
         ...historyWindow.map(message => ({ role: message.role, content: message.text }))
       ];
-      const needsWebTools = webSearchEnabled || /\b(busca(?:r)?|búsqueda|internet|web|investiga(?:r|me)?|consulta|noticias?|precio|clima|fuentes?)\b/i.test(userText);
+      const needsWebTools = true;
       const streamReply = !needsWebTools;
       const response = await fetch(backend.chatEndpoint, {
         method: 'POST',
@@ -952,27 +958,13 @@
       }
     });
     el.sendBtn.addEventListener('click', () => sendMessage());
-    el.webSearchToggle.addEventListener('click', () => {
-      webSearchEnabled = !webSearchEnabled;
-      el.webSearchToggle.classList.toggle('active', webSearchEnabled);
-      el.webSearchToggle.setAttribute('aria-pressed', String(webSearchEnabled));
-    });
     const updateReasoningLevel = () => {
       state.reasoningLevel = Math.max(1, Math.min(5, Number(el.reasoningLevelSlider.value) || 4));
       el.reasoningLevelValue.textContent = REASONING_LEVELS[state.reasoningLevel - 1];
-      el.composerEffortLabel.textContent = REASONING_LEVELS[state.reasoningLevel - 1];
-      el.reasoningLevelSlider.style.setProperty('--reasoning-progress', `${((state.reasoningLevel - 1) / 4) * 100}%`);
+      el.selectorEffortValue.textContent = REASONING_LEVELS[state.reasoningLevel - 1];
       saveState();
     };
     el.reasoningLevelSlider.addEventListener('input', updateReasoningLevel);
-    el.modePickerButton.addEventListener('click', (e) => {
-      e.stopPropagation();
-      el.modelSelectorDropdown.hidden = true;
-      const willOpen = el.modeSelectorDropdown.hidden;
-      el.modeSelectorDropdown.hidden = !willOpen;
-      el.modePickerButton.setAttribute('aria-expanded', String(willOpen));
-      el.modelSelectorBtn.setAttribute('aria-expanded', 'false');
-    });
     el.resetReasoningLevel.addEventListener('click', () => {
       el.reasoningLevelSlider.value = '4';
       updateReasoningLevel();
@@ -980,8 +972,12 @@
 
     el.modelSelectorBtn.addEventListener('click', (e) => {
       e.stopPropagation();
+      togglePopover(el.reasoningDropdown);
+    });
+    el.reasoningModelBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      el.reasoningDropdown.hidden = true;
       togglePopover(el.modelSelectorDropdown);
-      el.modelSelectorBtn.setAttribute('aria-expanded', String(!el.modelSelectorDropdown.hidden));
     });
     el.plusMenuBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePopover(el.plusMenu); });
     el.userProfileBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePopover(el.userPopover); });
@@ -1051,11 +1047,13 @@
     });
 
     document.addEventListener('click', (e) => {
-      [el.modelSelectorDropdown, el.modeSelectorDropdown, el.plusMenu, el.userPopover].forEach(pop => {
+      [el.modelSelectorDropdown, el.reasoningDropdown, el.plusMenu, el.userPopover].forEach(pop => {
         if (!pop.hidden && !pop.contains(e.target)) pop.hidden = true;
       });
-      if (el.modelSelectorDropdown.hidden) el.modelSelectorBtn.setAttribute('aria-expanded', 'false');
-      if (el.modeSelectorDropdown.hidden) el.modePickerButton.setAttribute('aria-expanded', 'false');
+      el.modelSelectorBtn.setAttribute('aria-expanded', String(!el.reasoningDropdown.hidden || !el.modelSelectorDropdown.hidden));
+      el.reasoningModelBtn.setAttribute('aria-expanded', String(!el.modelSelectorDropdown.hidden));
+      el.plusMenuBtn.setAttribute('aria-expanded', String(!el.plusMenu.hidden));
+      el.userProfileBtn.setAttribute('aria-expanded', String(!el.userPopover.hidden));
     });
 
     el.uploadFileBtn.addEventListener('click', () => {
@@ -1232,6 +1230,11 @@
       else if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); el.appShell.classList.toggle('sidebar-collapsed'); }
       else if (mod && e.shiftKey && e.key.toLowerCase() === 'o') { e.preventDefault(); startNewChat(true); }
       else if (e.key === 'Escape') {
+        [el.modelSelectorDropdown, el.reasoningDropdown, el.plusMenu, el.userPopover].forEach(pop => { pop.hidden = true; });
+        el.modelSelectorBtn.setAttribute('aria-expanded', 'false');
+        el.reasoningModelBtn.setAttribute('aria-expanded', 'false');
+        el.plusMenuBtn.setAttribute('aria-expanded', 'false');
+        el.userProfileBtn.setAttribute('aria-expanded', 'false');
         el.personalizeModal.hidden = true;
         el.searchModal.hidden = true;
         el.shortcutsModal.hidden = true;
@@ -1317,9 +1320,12 @@
 
   function togglePopover(target) {
     const willOpen = target.hidden;
-    [el.modelSelectorDropdown, el.modeSelectorDropdown, el.plusMenu, el.userPopover].forEach(p => p.hidden = true);
-    el.modePickerButton.setAttribute('aria-expanded', 'false');
+    [el.modelSelectorDropdown, el.reasoningDropdown, el.plusMenu, el.userPopover].forEach(p => p.hidden = true);
     target.hidden = !willOpen;
+    el.modelSelectorBtn.setAttribute('aria-expanded', String(!el.reasoningDropdown.hidden || !el.modelSelectorDropdown.hidden));
+    el.reasoningModelBtn.setAttribute('aria-expanded', String(!el.modelSelectorDropdown.hidden));
+    el.plusMenuBtn.setAttribute('aria-expanded', String(!el.plusMenu.hidden));
+    el.userProfileBtn.setAttribute('aria-expanded', String(!el.userPopover.hidden));
   }
 
   function closeMobileSidebar() { el.appShell.classList.remove('mobile-sidebar-open'); }
