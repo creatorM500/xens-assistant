@@ -1298,24 +1298,30 @@
 
   function formatMarkdown(text) {
     const codeBlocks = [];
-    let safe = text.replace(/```(\w+)?\n([\s\S]*?)```/g, (_, lang = 'code', code) => {
+    const saveCodeBlock = (lang, code) => {
       const idx = codeBlocks.length;
-      const cleanCode = code.trimEnd();
+      const cleanLang = String(lang || '').trim().split(/\s+/)[0] || 'code';
+      const cleanCode = String(code || '').trimEnd();
       const encoded = encodeURIComponent(cleanCode);
       codeBlocks.push(`
         <div class="code-card">
           <div class="code-card-head">
-            <span>${escapeHtml(lang)}</span>
+            <span>${escapeHtml(cleanLang)}</span>
             <div class="code-card-actions">
-              <button class="code-mini-btn code-artifact-btn" data-lang="${escapeHtml(lang)}" data-code="${encoded}">Abrir Artifact</button>
-              <button class="code-mini-btn code-copy-btn" data-code="${encoded}">Copiar</button>
+              <button type="button" class="code-mini-btn code-artifact-btn" data-lang="${escapeHtml(cleanLang)}" data-code="${encoded}">Abrir Artifact</button>
+              <button type="button" class="code-mini-btn code-copy-btn" data-code="${encoded}">Copiar</button>
             </div>
           </div>
           <pre><code>${escapeHtml(cleanCode)}</code></pre>
         </div>
       `);
-      return `@@CODEBLOCK_${idx}@@`;
-    });
+      return `\n\n@@CODEBLOCK_${idx}@@\n\n`;
+    };
+
+    let safe = String(text ?? '').replace(/\r\n?/g, '\n');
+    safe = safe.replace(/^ {0,3}```([^\n`]*)\n([\s\S]*?)^ {0,3}```[\t ]*$/gm, (_, lang, code) => saveCodeBlock(lang, code));
+    // While a response is streaming, the closing fence may not have arrived yet.
+    safe = safe.replace(/^ {0,3}```([^\n`]*)\n([\s\S]*)$/m, (_, lang, code) => saveCodeBlock(lang, code));
 
     safe = escapeHtml(safe)
       .replace(/^### (.*)$/gm, '<h3>$1</h3>')
@@ -1328,7 +1334,10 @@
       .replace(/\n/g, '<br>');
 
     safe = `<p>${safe}</p>`.replace(/<p><\/p>/g, '');
-    codeBlocks.forEach((html, i) => { safe = safe.replace(`@@CODEBLOCK_${i}@@`, html); });
+    codeBlocks.forEach((html, i) => {
+      const token = `@@CODEBLOCK_${i}@@`;
+      safe = safe.replace(`<p>${token}</p>`, html).replace(token, html);
+    });
     return safe;
   }
 
