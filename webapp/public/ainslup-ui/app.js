@@ -3,6 +3,7 @@
 
   const STORAGE_KEY = 'ainslup_state_v1';
   const AUTH_STORAGE_KEY = 'ainslup_session_v1';
+  const CHAT_OWNER_KEY = 'ainslup_chat_owner_v1';
   const DAY = 24 * 60 * 60 * 1000;
   const backend = window.AINSLUP_BACKEND;
 
@@ -40,6 +41,8 @@
   };
 
   let state = loadState();
+  let remoteChatsReady = false;
+  let remoteSyncTimer = null;
   let authSession = loadAuthSession();
   let pendingSendAfterAuth = false;
   let currentChatId = null;
@@ -220,6 +223,7 @@
       delete prefs.apiKey;
       delete prefs.apiModel;
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, prefs, selectedModelId: state.selectedModelId, scheduled: state.scheduled, usageCount: undefined, _tempMessages: undefined }));
+      if (remoteChatsReady && authSession?.user?.id) scheduleRemoteChatSync();
     } catch (error) {
       console.error('No se pudo guardar el estado local de AINSLUP', error);
       showToast(error?.name === 'QuotaExceededError' ? 'El almacenamiento está lleno; elimina datos antiguos para guardar.' : 'No se pudieron guardar los cambios.');
@@ -266,6 +270,7 @@
       const sharedKey = supabaseAuthStorageKey();
       if (sharedKey) {
         if (authSession) {
+          // Supabase stores expires_at as seconds; the chat keeps it in ms.
           localStorage.setItem(sharedKey, JSON.stringify({
             ...authSession,
             expires_at: Math.floor(authSession.expires_at / 1000)
@@ -336,6 +341,89 @@
     }
   }
 
+  function conversationsEndpoint() {
+    return `${backend.supabaseUrl}/rest/v1/conversations`;
+  }
+
+  async function syncRemoteChats() {
+    const token = await getAccessToken();
+    const uid = authSession?.user?.id;
+    if (!token || !uid || !remoteChatsReady) return;
+    const headers = {
+      apikey: backend.publishableKey,
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      Prefer: 'resolution=merge-duplicates'
+    };
+    if (!state.chats.length) return;
+    const response = await fetch(`${conversationsEndpoint()}?on_conflict=uid,id`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(state.chats.map(chat => ({
+        id: chat.id, uid, title: chat.title || 'Sin título', data: chat,
+        created_at: new Date(chat.createdAt || chat.updatedAt || Date.now()).toISOString(),
+        updated_at: new Date(chat.updatedAt || Date.now()).toISOString(),
+        pinned: Boolean(chat.pinned), archived: Boolean(chat.archived)
+      })))
+    });
+    if (!response.ok) throw new Error(`No se pudieron sincronizar las conversaciones (${response.status}).`);
+  }
+
+  function scheduleRemoteChatSync() {
+    clearTimeout(remoteSyncTimer);
+    remoteSyncTimer = setTimeout(() => {
+      syncRemoteChats().catch(error => {
+        console.error('Error al sincronizar conversaciones', error);
+        showToast('No se pudo sincronizar el historial. Se conserva en este dispositivo.');
+      });
+    }, 500);
+  }
+
+  async function loadRemoteChats() {
+    const token = await getAccessToken();
+    const uid = authSession?.user?.id;
+    if (!token || !uid) { remoteChatsReady = false; return; }
+    try {
+      const response = await fetch(`${conversationsEndpoint()}?select=id,title,data,created_at,updated_at,pinned,archived&order=updated_at.desc`, {
+        headers: { apikey: backend.publishableKey, Authorization: `Bearer ${token}` }
+      });
+      if (!response.ok) throw new Error(`No se pudo cargar el historial (${response.status}).`);
+      const rows = await response.json();
+      const previousOwner = localStorage.getItem(CHAT_OWNER_KEY);
+      const ownsLocalChats = previousOwner === uid;
+      if (!ownsLocalChats && state.chats.length) {
+        // Keep legacy/local chats recoverable, but never upload one account's
+        // browser history into another account.
+        localStorage.setItem(`${STORAGE_KEY}_unclaimed`, JSON.stringify(state.chats));
+      }
+      const byId = new Map((ownsLocalChats ? state.chats : []).map(chat => [chat.id, chat]));
+      rows.forEach(row => {
+        const chat = row.data;
+        if (chat && Array.isArray(chat.messages) && chat.id === row.id) {
+          const local = byId.get(row.id);
+          if (!local || Number(row.updated_at && Date.parse(row.updated_at)) > Number(local.updatedAt || 0)) byId.set(row.id, {
+            ...chat, title: row.title, updatedAt: Date.parse(row.updated_at) || chat.updatedAt,
+            pinned: row.pinned, archived: row.archived
+          });
+        }
+      });
+      state.chats = [...byId.values()];
+      localStorage.setItem(CHAT_OWNER_KEY, uid);
+      remoteChatsReady = true;
+      saveState();
+      renderHistory();
+      if (currentChatId) {
+        const active = state.chats.find(chat => chat.id === currentChatId);
+        if (active) loadChat(currentChatId);
+      }
+      scheduleRemoteChatSync();
+    } catch (error) {
+      remoteChatsReady = false;
+      console.error('No se pudo cargar el historial remoto', error);
+      showToast('No se pudo cargar el historial sincronizado. Se conserva el historial local.');
+    }
+  }
+
   function init() {
     saveState();
     applyPreferencesToUI();
@@ -346,6 +434,7 @@
     updateAuthUI();
     bindEvents();
     startNewChat(false);
+    if (authSession?.user?.id) void loadRemoteChats();
   }
 
   function applyPreferencesToUI() {
@@ -536,6 +625,7 @@
           if (e.target.closest('.history-item-delete')) {
             e.stopPropagation();
             state.chats = state.chats.filter(x => x.id !== chat.id);
+            void deleteRemoteChat(chat.id);
             saveState();
             if (currentChatId === chat.id) startNewChat(false);
             else renderHistory();
@@ -546,6 +636,22 @@
         el.historyList.appendChild(row);
       });
     });
+  }
+
+  async function deleteRemoteChat(chatId) {
+    const token = await getAccessToken();
+    const uid = authSession?.user?.id;
+    if (!token || !uid || !remoteChatsReady) return;
+    try {
+      const response = await fetch(`${conversationsEndpoint()}?id=eq.${encodeURIComponent(chatId)}&uid=eq.${encodeURIComponent(uid)}`, {
+        method: 'DELETE',
+        headers: { apikey: backend.publishableKey, Authorization: `Bearer ${token}` }
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    } catch (error) {
+      console.error('No se pudo eliminar la conversación remota', error);
+      showToast('No se pudo sincronizar la eliminación.');
+    }
   }
 
   function renderMessages(messages) {
@@ -707,6 +813,7 @@
       const preferences = state.prefs;
       const systemParts = [
         'Eres AINSLUP, un asistente de IA útil. Responde en español salvo que el usuario prefiera otro idioma.',
+        'Estructura las respuestas con Markdown claro y legible: usa títulos, listas y negritas cuando ayuden. Para comparar varias opciones o resumir datos paralelos, usa tablas Markdown si hacen la información más fácil de entender; evita tablas para respuestas simples o contenido que se lea mejor en texto.',
         `Usa un tono ${preferences.tone || 'equilibrado'}.`,
         preferences.userRole ? `Contexto del usuario: ${preferences.userRole}.` : '',
         preferences.customInstructions || '',
@@ -718,9 +825,10 @@
         ...historyWindow.map(message => ({ role: message.role, content: message.text }))
       ];
       const needsWebTools = true;
-      // Keep search/tools enabled, but stream the final assistant answer once
-      // the backend has finished any tool calls.
+      // Keep web tools enabled while streaming only the final assistant answer.
       const streamReply = true;
+      // Keep the public UI's internal mode IDs compatible with the aliases
+      // accepted by the deployed Edge Function.
       const apiModelAlias = ({ auto: 'auto', fast: 'Flash', think: 'Think', code: 'Code' })[state.selectedModelId] || 'auto';
       const response = await fetch(backend.chatEndpoint, {
         method: 'POST',
@@ -1069,8 +1177,10 @@
           ...session,
           expires_at: expiry > 0 ? expiry * 1000 : Date.now() + Number(session.expires_in || 3600) * 1000
         });
+        remoteChatsReady = false;
         el.authPassword.value = '';
         el.authModal.hidden = true;
+        void loadRemoteChats();
         showToast('Cuenta AINSLUP conectada');
         if (pendingSendAfterAuth) {
           pendingSendAfterAuth = false;
@@ -1253,7 +1363,9 @@
     el.menuClearHistoryBtn.addEventListener('click', () => {
       el.userPopover.hidden = true;
       if (confirm('¿Seguro que deseas borrar todo el historial local?')) {
+        const deletedChatIds = state.chats.map(chat => chat.id);
         state.chats = [];
+        deletedChatIds.forEach(chatId => { void deleteRemoteChat(chatId); });
         saveState();
         startNewChat(false);
         showToast('Historial borrado');
@@ -1398,6 +1510,9 @@
       el.toastContainer.appendChild(existing);
       return;
     }
+
+    // These are short-lived hints, not a history. Drop the oldest item rather
+    // than letting repeated actions cover the chat with stale notifications.
     while (el.toastContainer.childElementCount >= 3) {
       const oldest = el.toastContainer.firstElementChild;
       clearTimeout(oldest?.dismissTimer);
@@ -1432,12 +1547,6 @@
   function formatMarkdown(text) {
     const codeBlocks = [];
     const links = [];
-    const decoded = String(text).replace(/\r\n?/g, '\n').replace(/&(#x[0-9a-f]+|#\d+|nbsp|amp|lt|gt|quot|apos);/gi, (entity, code) => {
-      const named = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-      if (code[0] !== '#') return named[code.toLowerCase()] ?? entity;
-      const number = code[1].toLowerCase() === 'x' ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
-      try { return Number.isFinite(number) ? String.fromCodePoint(number) : entity; } catch { return entity; }
-    });
     const saveCodeBlock = (lang, code) => {
       const idx = codeBlocks.length;
       const cleanLang = String(lang || '').trim().split(/\s+/)[0] || 'code';
@@ -1457,9 +1566,11 @@
       `);
       return `\n\n@@CODEBLOCK_${idx}@@\n\n`;
     };
-    let safe = decoded.replace(/^ {0,3}```([^\n`]*)\n([\s\S]*?)^ {0,3}```[\t ]*$/gm, (_, lang, code) => saveCodeBlock(lang, code));
-    safe = safe.replace(/^ {0,3}```([^\n`]*)\n([\s\S]*)$/m, (_, lang, code) => saveCodeBlock(lang, code));
 
+    let safe = String(text ?? '').replace(/\r\n?/g, '\n');
+    safe = safe.replace(/^ {0,3}```([^\n`]*)\n([\s\S]*?)^ {0,3}```[\t ]*$/gm, (_, lang, code) => saveCodeBlock(lang, code));
+    // While a response is streaming, the closing fence may not have arrived yet.
+    safe = safe.replace(/^ {0,3}```([^\n`]*)\n([\s\S]*)$/m, (_, lang, code) => saveCodeBlock(lang, code));
     safe = safe.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (match, label, rawUrl) => {
       try {
         const url = new URL(rawUrl);
@@ -1467,7 +1578,7 @@
         const idx = links.length;
         links.push(`<a href="${escapeHtml(url.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`);
         return `@@MARKDOWNLINK_${idx}@@`;
-      } catch {
+      } catch (_) {
         return match;
       }
     });
