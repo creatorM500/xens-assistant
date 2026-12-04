@@ -1,7 +1,13 @@
-// Publishable Supabase key: intended for browser use. Never put provider
-// (OpenAI/Mistral/OpenRouter) secrets in this file.
+// All authenticated Supabase calls go through same-origin Next.js routes.
+// Access and refresh tokens stay in HttpOnly cookies and are never exposed here.
 window.AINSLUP_BACKEND = Object.freeze({
-  supabaseUrl: 'https://tzlbgoydgptlhspzdhfu.supabase.co',
-  publishableKey: 'sb_publishable_zyk6OBbk3_UZMX3Ozonkug_NCAcgxN7',
-  chatEndpoint: 'https://tzlbgoydgptlhspzdhfu.supabase.co/functions/v1/license/chat'
+  sessionEndpoint: '/api/auth/session',
+  loginEndpoint: '/api/auth/login',
+  signupEndpoint: '/api/auth/signup',
+  resetEndpoint: '/api/auth/reset',
+  establishEndpoint: '/api/auth/establish',
+  passwordEndpoint: '/api/auth/password',
+  logoutEndpoint: '/api/auth/logout',
+  chatEndpoint: '/api/chat',
+  conversationsEndpoint: '/api/conversations'
 });

@@ -2,8 +2,9 @@
   'use strict';
 
   const STORAGE_KEY = 'ainslup_state_v1';
-  const AUTH_STORAGE_KEY = 'ainslup_session_v1';
   const CHAT_OWNER_KEY = 'ainslup_chat_owner_v1';
+  const LEGACY_AUTH_STORAGE_KEY = 'sb-tzlbgoydgptlhspzdhfu-auth-token';
+  const LEGACY_SESSION_STORAGE_KEY = 'ainslup_session_v1';
   const DAY = 24 * 60 * 60 * 1000;
   const backend = window.AINSLUP_BACKEND;
 
@@ -43,8 +44,8 @@
   let state = loadState();
   let remoteChatsReady = false;
   let remoteSyncTimer = null;
-  let authSession = loadAuthSession();
-  let authRefreshPromise = null;
+  let authUser = null;
+  let authReadyPromise = null;
   let pendingSendAfterAuth = false;
   let currentChatId = null;
   let isTemporaryChat = false;
@@ -224,68 +225,15 @@
       delete prefs.apiKey;
       delete prefs.apiModel;
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, prefs, selectedModelId: state.selectedModelId, scheduled: state.scheduled, usageCount: undefined, _tempMessages: undefined }));
-      if (remoteChatsReady && authSession?.user?.id) scheduleRemoteChatSync();
+      if (remoteChatsReady && authUser?.id) scheduleRemoteChatSync();
     } catch (error) {
       console.error('No se pudo guardar el estado local de AINSLUP', error);
       showToast(error?.name === 'QuotaExceededError' ? 'El almacenamiento está lleno; elimina datos antiguos para guardar.' : 'No se pudieron guardar los cambios.');
     }
   }
 
-  function supabaseAuthStorageKey() {
-    try {
-      const projectRef = new URL(backend.supabaseUrl).hostname.split('.')[0];
-      return projectRef ? `sb-${projectRef}-auth-token` : null;
-    } catch (_) { return null; }
-  }
-
-  function normalizeAuthSession(value) {
-    const session = value?.currentSession || value?.session || value;
-    if (!session?.access_token || !session?.refresh_token) return null;
-    let expiresAt = Number(session.expires_at || 0);
-    if (expiresAt > 0 && expiresAt < 1e12) expiresAt *= 1000;
-    if (!expiresAt) expiresAt = Date.now() + Number(session.expires_in || 3600) * 1000;
-    return { ...session, expires_at: expiresAt };
-  }
-
-  function loadAuthSession() {
-    try {
-      const sharedKey = supabaseAuthStorageKey();
-      const sharedValue = sharedKey ? localStorage.getItem(sharedKey) : null;
-      if (sharedValue) {
-        const sharedSession = normalizeAuthSession(JSON.parse(sharedValue));
-        if (sharedSession) return sharedSession;
-      }
-    } catch (_) {}
-    try {
-      return normalizeAuthSession(JSON.parse(sessionStorage.getItem(AUTH_STORAGE_KEY) || 'null'));
-    } catch (_) { return null; }
-  }
-
-  function saveAuthSession(value) {
-    authSession = normalizeAuthSession(value);
-    try {
-      if (authSession) sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authSession));
-      else sessionStorage.removeItem(AUTH_STORAGE_KEY);
-    } catch (_) {}
-    try {
-      const sharedKey = supabaseAuthStorageKey();
-      if (sharedKey) {
-        if (authSession) {
-          // Supabase stores expires_at as seconds; the chat keeps it in ms.
-          localStorage.setItem(sharedKey, JSON.stringify({
-            ...authSession,
-            expires_at: Math.floor(authSession.expires_at / 1000)
-          }));
-        } else {
-          localStorage.removeItem(sharedKey);
-        }
-      }
-    } catch (_) {}
-    updateAuthUI();
-  }
-
   function updateAuthUI() {
-    const email = authSession?.user?.email || '';
+    const email = authUser?.email || '';
     el.authStatus.textContent = email || 'Sin iniciar sesión';
     el.popoverUserEmail.textContent = email || 'Conecta tu cuenta AINSLUP';
     el.authPlanChip.textContent = email ? 'CLOUD' : 'LOCAL';
@@ -318,80 +266,85 @@
   }
 
   async function requestAuth(path, body) {
-    if (!backend?.supabaseUrl || !backend?.publishableKey) throw new Error('Falta configurar el acceso público de Supabase.');
-    const response = await fetch(`${backend.supabaseUrl}/auth/v1/${path}`, {
+    const response = await fetch(path, {
       method: 'POST',
-      headers: { apikey: backend.publishableKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body),
+      cache: 'no-store'
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.msg || data.message || data.error_description || data.error || 'No se pudo iniciar sesión.');
+    if (!response.ok) throw new Error(data.error || 'No se pudo completar la solicitud.');
     return data;
   }
 
-  async function getAccessToken(forceRefresh = false, rejectedToken = null) {
-    if (!authSession) return null;
-    const activeUid = authSession.user?.id;
-    const refresh = async () => {
-      // A sibling tab (including the Next.js login page) may already have
-      // rotated the refresh token. Prefer its newer persisted session.
-      const latest = loadAuthSession();
-      if (latest && (!activeUid || latest.user?.id === activeUid)) {
-        authSession = latest;
-        updateAuthUI();
-        const isUsable = Number(latest.expires_at || 0) > Date.now() + 60_000;
-        if (isUsable && (!forceRefresh || (rejectedToken && latest.access_token !== rejectedToken))) return latest.access_token;
-      }
-      const sessionToRefresh = latest?.user?.id === activeUid ? latest : authSession;
+  async function initializeAuth() {
+    if (authReadyPromise) return authReadyPromise;
+    authReadyPromise = (async () => {
       try {
-        const refreshed = await requestAuth('token?grant_type=refresh_token', { refresh_token: sessionToRefresh.refresh_token });
-        saveAuthSession({ ...refreshed, expires_at: Date.now() + Number(refreshed.expires_in || 3600) * 1000 });
-        return authSession?.access_token || null;
-      } catch (error) {
-        // If another tab won the refresh-token rotation race, keep its session.
-        const rotated = loadAuthSession();
-        if (rotated && (!activeUid || rotated.user?.id === activeUid) &&
-            rotated.refresh_token !== sessionToRefresh.refresh_token &&
-            Number(rotated.expires_at || 0) > Date.now() + 60_000) {
-          authSession = rotated;
-          updateAuthUI();
-          return rotated.access_token;
+        let response = await fetch(backend.sessionEndpoint, { credentials: 'same-origin', cache: 'no-store' });
+        let data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'No se pudo comprobar la sesión.');
+
+        if (!data.user) {
+          const legacySession = loadLegacyAuthSession();
+          if (legacySession) {
+            try {
+              data = await requestAuth(backend.establishEndpoint, {
+                access_token: legacySession.access_token,
+                refresh_token: legacySession.refresh_token
+              });
+              removeLegacyAuthSession();
+            } catch (error) {
+              console.warn('No se pudo migrar la sesión anterior. Inicia sesión para continuar.', error);
+              removeLegacyAuthSession();
+              data = { user: null };
+            }
+          }
+        } else {
+          // Remove any leftover JavaScript-readable tokens from older versions.
+          removeLegacyAuthSession();
         }
-        console.warn('No se pudo renovar la sesión; se conserva la sesión persistida.', error);
-        return null;
+        authUser = data.user || null;
+      } catch (error) {
+        console.error('No se pudo comprobar la sesión segura', error);
+        authUser = null;
       }
-    };
-    if (!forceRefresh && Number(authSession.expires_at || 0) > Date.now() + 60_000) return authSession.access_token;
-    if (authRefreshPromise) return authRefreshPromise;
-    const lockName = `ainslup-auth-refresh-${supabaseAuthStorageKey() || 'session'}`;
-    authRefreshPromise = navigator.locks?.request
-      ? navigator.locks.request(lockName, refresh)
-      : refresh();
+      updateAuthUI();
+      if (authUser?.id) void loadRemoteChats();
+      return authUser;
+    })();
     try {
-      return await authRefreshPromise;
+      return await authReadyPromise;
     } finally {
-      authRefreshPromise = null;
+      authReadyPromise = null;
     }
   }
 
-  function conversationsEndpoint() {
-    return `${backend.supabaseUrl}/rest/v1/conversations`;
+  function loadLegacyAuthSession() {
+    try {
+      const raw = localStorage.getItem(LEGACY_AUTH_STORAGE_KEY) ||
+        sessionStorage.getItem(LEGACY_SESSION_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      const session = parsed?.currentSession || parsed?.session || parsed;
+      return session?.access_token && session?.refresh_token ? session : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function removeLegacyAuthSession() {
+    try { localStorage.removeItem(LEGACY_AUTH_STORAGE_KEY); } catch (_) {}
+    try { sessionStorage.removeItem(LEGACY_SESSION_STORAGE_KEY); } catch (_) {}
   }
 
   async function syncRemoteChats() {
-    const token = await getAccessToken();
-    const uid = authSession?.user?.id;
-    if (!token || !uid || !remoteChatsReady) return;
-    const headers = {
-      apikey: backend.publishableKey,
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      Prefer: 'resolution=merge-duplicates'
-    };
-    if (!state.chats.length) return;
-    const response = await fetch(`${conversationsEndpoint()}?on_conflict=uid,id`, {
+    const uid = authUser?.id;
+    if (!uid || !remoteChatsReady || !state.chats.length) return;
+    const response = await fetch(backend.conversationsEndpoint, {
       method: 'POST',
-      headers,
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(state.chats.map(chat => ({
         id: chat.id, uid, title: chat.title || 'Sin título', data: chat,
         created_at: new Date(chat.createdAt || chat.updatedAt || Date.now()).toISOString(),
@@ -412,12 +365,12 @@
   }
 
   async function loadRemoteChats() {
-    const token = await getAccessToken();
-    const uid = authSession?.user?.id;
-    if (!token || !uid) { remoteChatsReady = false; return; }
+    const uid = authUser?.id;
+    if (!uid) { remoteChatsReady = false; return; }
     try {
-      const response = await fetch(`${conversationsEndpoint()}?select=id,title,data,created_at,updated_at&order=updated_at.desc`, {
-        headers: { apikey: backend.publishableKey, Authorization: `Bearer ${token}` }
+      const response = await fetch(backend.conversationsEndpoint, {
+        credentials: 'same-origin',
+        cache: 'no-store'
       });
       if (!response.ok) throw new Error(`No se pudo cargar el historial (${response.status}).`);
       const rows = await response.json();
@@ -466,7 +419,7 @@
     updateAuthUI();
     bindEvents();
     startNewChat(false);
-    if (authSession?.user?.id) void loadRemoteChats();
+    void initializeAuth();
   }
 
   function applyPreferencesToUI() {
@@ -671,13 +624,12 @@
   }
 
   async function deleteRemoteChat(chatId) {
-    const token = await getAccessToken();
-    const uid = authSession?.user?.id;
-    if (!token || !uid || !remoteChatsReady) return;
+    if (!authUser?.id || !remoteChatsReady) return;
     try {
-      const response = await fetch(`${conversationsEndpoint()}?id=eq.${encodeURIComponent(chatId)}&uid=eq.${encodeURIComponent(uid)}`, {
+      const response = await fetch(`${backend.conversationsEndpoint}?id=${encodeURIComponent(chatId)}`, {
         method: 'DELETE',
-        headers: { apikey: backend.publishableKey, Authorization: `Bearer ${token}` }
+        credentials: 'same-origin',
+        cache: 'no-store'
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
     } catch (error) {
@@ -761,16 +713,9 @@
       return;
     }
     isPreparingSend = true;
-    let accessToken;
-    try {
-      accessToken = await getAccessToken();
-    } catch (error) {
-      isPreparingSend = false;
-      showToast(friendlyNetworkError(error, 'No se pudo conectar con AINSLUP.'));
-      return;
-    }
+    if (!authUser) await initializeAuth();
     isPreparingSend = false;
-    if (!accessToken) {
+    if (!authUser) {
       pendingSendAfterAuth = true;
       openAuthModal();
       return;
@@ -812,10 +757,10 @@
       saveState();
       renderHistory();
     }
-    await generateAssistantReply(chat, text, attachments, accessToken, userMsg);
+    await generateAssistantReply(chat, text, attachments, userMsg);
   }
 
-  async function generateAssistantReply(chat, userText, attachments, accessToken, retryUserMessage = null) {
+  async function generateAssistantReply(chat, userText, attachments, retryUserMessage = null) {
     const targetChatId = currentChatId;
     setGeneratingState(true);
     const model = getSelectedModel();
@@ -862,8 +807,10 @@
       // Keep the public UI's internal mode IDs compatible with the aliases
       // accepted by the deployed Edge Function.
       const apiModelAlias = ({ auto: 'auto', fast: 'Flash', think: 'Think', code: 'Code' })[state.selectedModelId] || 'auto';
-      const requestOptions = {
+      const response = await fetch(backend.chatEndpoint, {
         method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: streamReply ? 'text/event-stream' : 'application/json' },
         body: JSON.stringify({
           messages,
           xens_model: apiModelAlias,
@@ -876,21 +823,9 @@
           stream: streamReply,
           xens_stream: streamReply
         }),
-        signal: controller.signal
-      };
-      const chatHeaders = token => ({
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-        Accept: streamReply ? 'text/event-stream' : 'application/json'
+        signal: controller.signal,
+        cache: 'no-store'
       });
-      let response = await fetch(backend.chatEndpoint, { ...requestOptions, headers: chatHeaders(accessToken) });
-      if (response.status === 401) {
-        const renewedToken = await getAccessToken(true, accessToken);
-        if (renewedToken && renewedToken !== accessToken) {
-          accessToken = renewedToken;
-          response = await fetch(backend.chatEndpoint, { ...requestOptions, headers: chatHeaders(accessToken) });
-        }
-      }
       let data = {};
       let replyText = '';
       if (response.ok && response.headers.get('content-type')?.includes('text/event-stream') && response.body) {
@@ -941,6 +876,8 @@
         replyText = String(data.content || '').trim();
       }
       if (response.status === 401) {
+        authUser = null;
+        updateAuthUI();
         pendingSendAfterAuth = true;
         openAuthModal();
       }
@@ -992,10 +929,9 @@
     if (!chat) return;
     const prevUser = [...chat.messages].slice(0, msgIdx).reverse().find(m => m.role === 'user');
     if (!prevUser) return;
-    let accessToken;
-    try { accessToken = await getAccessToken(); }
-    catch (error) { showToast(friendlyNetworkError(error, 'No se pudo renovar la sesión.')); return; }
-    if (!accessToken) {
+    if (!authUser) await initializeAuth();
+    if (!authUser) {
+      pendingSendAfterAuth = true;
       openAuthModal();
       return;
     }
@@ -1004,7 +940,7 @@
     if (isTemporaryChat) state._tempMessages = chat.messages;
     else saveState();
     renderMessages(chat.messages);
-    await generateAssistantReply(chat, prevUser.text, [], accessToken);
+    await generateAssistantReply(chat, prevUser.text, []);
     if (!chat.messages.some(message => message.role === 'assistant' && message.time >= Date.now() - 1000)) {
       chat.messages = originalMessages;
       if (isTemporaryChat) state._tempMessages = chat.messages;
@@ -1181,15 +1117,10 @@
     });
     el.menuLogoutBtn.addEventListener('click', async () => {
       el.userPopover.hidden = true;
-      if (authSession?.access_token && backend?.supabaseUrl && backend?.publishableKey) {
-        try {
-          await fetch(`${backend.supabaseUrl}/auth/v1/logout`, {
-            method: 'POST',
-            headers: { apikey: backend.publishableKey, Authorization: `Bearer ${authSession.access_token}` }
-          });
-        } catch (_) {}
-      }
-      saveAuthSession(null);
+      try { await requestAuth(backend.logoutEndpoint, {}); } catch (_) {}
+      authUser = null;
+      remoteChatsReady = false;
+      updateAuthUI();
       showToast('Sesión cerrada en este navegador');
     });
     el.closeAuthModalBtn.addEventListener('click', () => {
@@ -1208,19 +1139,16 @@
       el.authSubmitBtn.disabled = true;
       el.authSubmitBtn.textContent = 'Conectando…';
       try {
-        const session = await requestAuth('token?grant_type=password', {
+        const result = await requestAuth(backend.loginEndpoint, {
           email: el.authEmail.value.trim(),
           password: el.authPassword.value
         });
-        if (!session.access_token) throw new Error('La cuenta requiere confirmación por correo antes de iniciar sesión.');
-        const expiry = Number(session.expires_at || 0);
-        saveAuthSession({
-          ...session,
-          expires_at: expiry > 0 ? expiry * 1000 : Date.now() + Number(session.expires_in || 3600) * 1000
-        });
+        if (!result.user) throw new Error('No se pudo iniciar sesión.');
+        authUser = result.user;
         remoteChatsReady = false;
         el.authPassword.value = '';
         el.authModal.hidden = true;
+        updateAuthUI();
         void loadRemoteChats();
         showToast('Cuenta AINSLUP conectada');
         if (pendingSendAfterAuth) {
