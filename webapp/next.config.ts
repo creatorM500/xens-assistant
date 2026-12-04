@@ -2,6 +2,16 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   experimental: { agentUpgrade: "security" },
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "ainslup-web.onrender.com" }],
+        destination: "https://ainslup.svyteck.com/:path*",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     const headers = [
       { key: "X-Content-Type-Options", value: "nosniff" },
