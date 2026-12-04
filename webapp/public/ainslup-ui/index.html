@@ -161,7 +161,7 @@
     <main class="main-area" id="mainArea">
       <header class="topbar">
         <div class="topbar-left">
-          <button class="icon-btn mobile-menu-btn" id="openSidebarBtn" title="Mostrar barra lateral (Ctrl+B)" aria-label="Abrir menú">
+          <button class="icon-btn mobile-menu-btn" id="openSidebarBtn" title="Mostrar barra lateral (Ctrl+B)" aria-label="Abrir menú" aria-expanded="false">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
               <line x1="3" y1="6" x2="21" y2="6"></line>
               <line x1="3" y1="12" x2="21" y2="12"></line>
@@ -709,7 +709,7 @@
     </section>
   </div>
 
-  <div class="toast-container" id="toastContainer"></div>
+  <div class="toast-container" id="toastContainer" role="status" aria-live="polite" aria-relevant="additions"></div>
 
   <script src="backend-config.js"></script>
   <script src="app.js"></script>

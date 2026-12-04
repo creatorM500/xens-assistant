@@ -226,18 +226,54 @@
     }
   }
 
+  function supabaseAuthStorageKey() {
+    try {
+      const projectRef = new URL(backend.supabaseUrl).hostname.split('.')[0];
+      return projectRef ? `sb-${projectRef}-auth-token` : null;
+    } catch (_) { return null; }
+  }
+
+  function normalizeAuthSession(value) {
+    const session = value?.currentSession || value?.session || value;
+    if (!session?.access_token || !session?.refresh_token) return null;
+    let expiresAt = Number(session.expires_at || 0);
+    if (expiresAt > 0 && expiresAt < 1e12) expiresAt *= 1000;
+    if (!expiresAt) expiresAt = Date.now() + Number(session.expires_in || 3600) * 1000;
+    return { ...session, expires_at: expiresAt };
+  }
+
   function loadAuthSession() {
     try {
-      const value = JSON.parse(sessionStorage.getItem(AUTH_STORAGE_KEY) || 'null');
-      return value?.access_token && value?.refresh_token ? value : null;
+      const sharedKey = supabaseAuthStorageKey();
+      const sharedValue = sharedKey ? localStorage.getItem(sharedKey) : null;
+      if (sharedValue) {
+        const sharedSession = normalizeAuthSession(JSON.parse(sharedValue));
+        if (sharedSession) return sharedSession;
+      }
+    } catch (_) {}
+    try {
+      return normalizeAuthSession(JSON.parse(sessionStorage.getItem(AUTH_STORAGE_KEY) || 'null'));
     } catch (_) { return null; }
   }
 
   function saveAuthSession(value) {
-    authSession = value;
+    authSession = normalizeAuthSession(value);
     try {
-      if (value) sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(value));
+      if (authSession) sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authSession));
       else sessionStorage.removeItem(AUTH_STORAGE_KEY);
+    } catch (_) {}
+    try {
+      const sharedKey = supabaseAuthStorageKey();
+      if (sharedKey) {
+        if (authSession) {
+          localStorage.setItem(sharedKey, JSON.stringify({
+            ...authSession,
+            expires_at: Math.floor(authSession.expires_at / 1000)
+          }));
+        } else {
+          localStorage.removeItem(sharedKey);
+        }
+      }
     } catch (_) {}
     updateAuthUI();
   }
@@ -683,6 +719,7 @@
       ];
       const needsWebTools = true;
       const streamReply = !needsWebTools;
+      const apiModelAlias = ({ auto: 'auto', fast: 'Flash', think: 'Think', code: 'Code' })[state.selectedModelId] || 'auto';
       const response = await fetch(backend.chatEndpoint, {
         method: 'POST',
         // Supabase Edge Functions currently allow Authorization and
@@ -690,7 +727,7 @@
         headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json', Accept: streamReply ? 'text/event-stream' : 'application/json' },
         body: JSON.stringify({
           messages,
-          xens_model: state.selectedModelId,
+          xens_model: apiModelAlias,
           xens_mode: state.selectedModelId,
           reasoning_level: state.reasoningLevel,
           tool_mode: needsWebTools,
@@ -927,7 +964,7 @@
       else el.appShell.classList.toggle('sidebar-collapsed');
     });
     el.openSidebarBtn.addEventListener('click', () => {
-      if (window.innerWidth <= 920) el.appShell.classList.add('mobile-sidebar-open');
+      if (window.innerWidth <= 920) openMobileSidebar();
       else el.appShell.classList.remove('sidebar-collapsed');
     });
     el.sidebarOverlay.addEventListener('click', closeMobileSidebar);
@@ -1227,9 +1264,17 @@
     document.addEventListener('keydown', (e) => {
       const mod = e.ctrlKey || e.metaKey;
       if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearchModal(); }
-      else if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); el.appShell.classList.toggle('sidebar-collapsed'); }
+      else if (mod && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        if (window.innerWidth <= 920) {
+          el.appShell.classList.contains('mobile-sidebar-open') ? closeMobileSidebar() : openMobileSidebar();
+        } else {
+          el.appShell.classList.toggle('sidebar-collapsed');
+        }
+      }
       else if (mod && e.shiftKey && e.key.toLowerCase() === 'o') { e.preventDefault(); startNewChat(true); }
       else if (e.key === 'Escape') {
+        closeMobileSidebar();
         [el.modelSelectorDropdown, el.reasoningDropdown, el.plusMenu, el.userPopover].forEach(pop => { pop.hidden = true; });
         el.modelSelectorBtn.setAttribute('aria-expanded', 'false');
         el.reasoningModelBtn.setAttribute('aria-expanded', 'false');
@@ -1328,15 +1373,39 @@
     el.userProfileBtn.setAttribute('aria-expanded', String(!el.userPopover.hidden));
   }
 
-  function closeMobileSidebar() { el.appShell.classList.remove('mobile-sidebar-open'); }
+  function openMobileSidebar() {
+    el.appShell.classList.add('mobile-sidebar-open');
+    el.openSidebarBtn.setAttribute('aria-expanded', 'true');
+    el.collapseSidebarBtn.focus({ preventScroll: true });
+  }
+
+  function closeMobileSidebar() {
+    const wasOpen = el.appShell.classList.contains('mobile-sidebar-open');
+    el.appShell.classList.remove('mobile-sidebar-open');
+    el.openSidebarBtn.setAttribute('aria-expanded', 'false');
+    if (wasOpen) el.openSidebarBtn.focus({ preventScroll: true });
+  }
   function scrollToBottom() { el.chatScroll.scrollTop = el.chatScroll.scrollHeight; }
 
   function showToast(msg) {
+    const message = String(msg);
+    const existing = [...el.toastContainer.children].find(toast => toast.textContent === message);
+    if (existing) {
+      clearTimeout(existing.dismissTimer);
+      existing.dismissTimer = window.setTimeout(() => existing.remove(), 3000);
+      el.toastContainer.appendChild(existing);
+      return;
+    }
+    while (el.toastContainer.childElementCount >= 3) {
+      const oldest = el.toastContainer.firstElementChild;
+      clearTimeout(oldest?.dismissTimer);
+      oldest?.remove();
+    }
     const t = document.createElement('div');
     t.className = 'toast';
-    t.textContent = msg;
+    t.textContent = message;
     el.toastContainer.appendChild(t);
-    setTimeout(() => t.remove(), 3000);
+    t.dismissTimer = window.setTimeout(() => t.remove(), 3000);
   }
 
   async function copyText(text, successMessage) {
@@ -1361,30 +1430,33 @@
   function formatMarkdown(text) {
     const codeBlocks = [];
     const links = [];
-    const decoded = String(text).replace(/&(#x[0-9a-f]+|#\d+|nbsp|amp|lt|gt|quot|apos);/gi, (entity, code) => {
+    const decoded = String(text).replace(/\r\n?/g, '\n').replace(/&(#x[0-9a-f]+|#\d+|nbsp|amp|lt|gt|quot|apos);/gi, (entity, code) => {
       const named = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
       if (code[0] !== '#') return named[code.toLowerCase()] ?? entity;
       const number = code[1].toLowerCase() === 'x' ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
       try { return Number.isFinite(number) ? String.fromCodePoint(number) : entity; } catch { return entity; }
     });
-    let safe = decoded.replace(/```(\w+)?\n([\s\S]*?)```/g, (_, lang = 'code', code) => {
+    const saveCodeBlock = (lang, code) => {
       const idx = codeBlocks.length;
-      const cleanCode = code.trimEnd();
+      const cleanLang = String(lang || '').trim().split(/\s+/)[0] || 'code';
+      const cleanCode = String(code || '').trimEnd();
       const encoded = encodeURIComponent(cleanCode);
       codeBlocks.push(`
         <div class="code-card">
           <div class="code-card-head">
-            <span>${escapeHtml(lang)}</span>
+            <span>${escapeHtml(cleanLang)}</span>
             <div class="code-card-actions">
-              <button class="code-mini-btn code-artifact-btn" data-lang="${escapeHtml(lang)}" data-code="${encoded}">Abrir Artifact</button>
-              <button class="code-mini-btn code-copy-btn" data-code="${encoded}">Copiar</button>
+              <button type="button" class="code-mini-btn code-artifact-btn" data-lang="${escapeHtml(cleanLang)}" data-code="${encoded}">Abrir Artifact</button>
+              <button type="button" class="code-mini-btn code-copy-btn" data-code="${encoded}">Copiar</button>
             </div>
           </div>
           <pre><code>${escapeHtml(cleanCode)}</code></pre>
         </div>
       `);
-      return `@@CODEBLOCK_${idx}@@`;
-    });
+      return `\n\n@@CODEBLOCK_${idx}@@\n\n`;
+    };
+    let safe = decoded.replace(/^ {0,3}```([^\n`]*)\n([\s\S]*?)^ {0,3}```[\t ]*$/gm, (_, lang, code) => saveCodeBlock(lang, code));
+    safe = safe.replace(/^ {0,3}```([^\n`]*)\n([\s\S]*)$/m, (_, lang, code) => saveCodeBlock(lang, code));
 
     safe = safe.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (match, label, rawUrl) => {
       try {
@@ -1409,7 +1481,10 @@
       .replace(/\n/g, '<br>');
 
     safe = `<p>${safe}</p>`.replace(/<p><\/p>/g, '');
-    codeBlocks.forEach((html, i) => { safe = safe.replace(`@@CODEBLOCK_${i}@@`, html); });
+    codeBlocks.forEach((html, i) => {
+      const token = `@@CODEBLOCK_${i}@@`;
+      safe = safe.replace(`<p>${token}</p>`, html).replace(token, html);
+    });
     links.forEach((html, i) => { safe = safe.replace(`@@MARKDOWNLINK_${i}@@`, html); });
     return safe;
   }
