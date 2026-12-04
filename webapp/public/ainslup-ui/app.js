@@ -362,8 +362,7 @@
       body: JSON.stringify(state.chats.map(chat => ({
         id: chat.id, uid, title: chat.title || 'Sin título', data: chat,
         created_at: new Date(chat.createdAt || chat.updatedAt || Date.now()).toISOString(),
-        updated_at: new Date(chat.updatedAt || Date.now()).toISOString(),
-        pinned: Boolean(chat.pinned), archived: Boolean(chat.archived)
+        updated_at: new Date(chat.updatedAt || Date.now()).toISOString()
       })))
     });
     if (!response.ok) throw new Error(`No se pudieron sincronizar las conversaciones (${response.status}).`);
@@ -384,7 +383,7 @@
     const uid = authSession?.user?.id;
     if (!token || !uid) { remoteChatsReady = false; return; }
     try {
-      const response = await fetch(`${conversationsEndpoint()}?select=id,title,data,created_at,updated_at,pinned,archived&order=updated_at.desc`, {
+      const response = await fetch(`${conversationsEndpoint()}?select=id,title,data,created_at,updated_at&order=updated_at.desc`, {
         headers: { apikey: backend.publishableKey, Authorization: `Bearer ${token}` }
       });
       if (!response.ok) throw new Error(`No se pudo cargar el historial (${response.status}).`);
@@ -403,7 +402,7 @@
           const local = byId.get(row.id);
           if (!local || Number(row.updated_at && Date.parse(row.updated_at)) > Number(local.updatedAt || 0)) byId.set(row.id, {
             ...chat, title: row.title, updatedAt: Date.parse(row.updated_at) || chat.updatedAt,
-            pinned: row.pinned, archived: row.archived
+            pinned: row.pinned ?? chat.pinned, archived: row.archived ?? chat.archived
           });
         }
       });
