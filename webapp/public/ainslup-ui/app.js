@@ -44,6 +44,7 @@
   let remoteChatsReady = false;
   let remoteSyncTimer = null;
   let authSession = loadAuthSession();
+  let authRefreshPromise = null;
   let pendingSendAfterAuth = false;
   let currentChatId = null;
   let isTemporaryChat = false;
@@ -328,16 +329,48 @@
     return data;
   }
 
-  async function getAccessToken() {
+  async function getAccessToken(forceRefresh = false, rejectedToken = null) {
     if (!authSession) return null;
-    if (Number(authSession.expires_at || 0) > Date.now() + 60_000) return authSession.access_token;
+    const activeUid = authSession.user?.id;
+    const refresh = async () => {
+      // A sibling tab (including the Next.js login page) may already have
+      // rotated the refresh token. Prefer its newer persisted session.
+      const latest = loadAuthSession();
+      if (latest && (!activeUid || latest.user?.id === activeUid)) {
+        authSession = latest;
+        updateAuthUI();
+        const isUsable = Number(latest.expires_at || 0) > Date.now() + 60_000;
+        if (isUsable && (!forceRefresh || (rejectedToken && latest.access_token !== rejectedToken))) return latest.access_token;
+      }
+      const sessionToRefresh = latest?.user?.id === activeUid ? latest : authSession;
+      try {
+        const refreshed = await requestAuth('token?grant_type=refresh_token', { refresh_token: sessionToRefresh.refresh_token });
+        saveAuthSession({ ...refreshed, expires_at: Date.now() + Number(refreshed.expires_in || 3600) * 1000 });
+        return authSession?.access_token || null;
+      } catch (error) {
+        // If another tab won the refresh-token rotation race, keep its session.
+        const rotated = loadAuthSession();
+        if (rotated && (!activeUid || rotated.user?.id === activeUid) &&
+            rotated.refresh_token !== sessionToRefresh.refresh_token &&
+            Number(rotated.expires_at || 0) > Date.now() + 60_000) {
+          authSession = rotated;
+          updateAuthUI();
+          return rotated.access_token;
+        }
+        console.warn('No se pudo renovar la sesión; se conserva la sesión persistida.', error);
+        return null;
+      }
+    };
+    if (!forceRefresh && Number(authSession.expires_at || 0) > Date.now() + 60_000) return authSession.access_token;
+    if (authRefreshPromise) return authRefreshPromise;
+    const lockName = `ainslup-auth-refresh-${supabaseAuthStorageKey() || 'session'}`;
+    authRefreshPromise = navigator.locks?.request
+      ? navigator.locks.request(lockName, refresh)
+      : refresh();
     try {
-      const refreshed = await requestAuth('token?grant_type=refresh_token', { refresh_token: authSession.refresh_token });
-      saveAuthSession({ ...refreshed, expires_at: Date.now() + Number(refreshed.expires_in || 3600) * 1000 });
-      return refreshed.access_token;
-    } catch (_) {
-      saveAuthSession(null);
-      return null;
+      return await authRefreshPromise;
+    } finally {
+      authRefreshPromise = null;
     }
   }
 
@@ -829,11 +862,8 @@
       // Keep the public UI's internal mode IDs compatible with the aliases
       // accepted by the deployed Edge Function.
       const apiModelAlias = ({ auto: 'auto', fast: 'Flash', think: 'Think', code: 'Code' })[state.selectedModelId] || 'auto';
-      const response = await fetch(backend.chatEndpoint, {
+      const requestOptions = {
         method: 'POST',
-        // Supabase Edge Functions currently allow Authorization and
-        // Content-Type in CORS, but not the Auth REST `apikey` header.
-        headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json', Accept: streamReply ? 'text/event-stream' : 'application/json' },
         body: JSON.stringify({
           messages,
           xens_model: apiModelAlias,
@@ -847,7 +877,20 @@
           xens_stream: streamReply
         }),
         signal: controller.signal
+      };
+      const chatHeaders = token => ({
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        Accept: streamReply ? 'text/event-stream' : 'application/json'
       });
+      let response = await fetch(backend.chatEndpoint, { ...requestOptions, headers: chatHeaders(accessToken) });
+      if (response.status === 401) {
+        const renewedToken = await getAccessToken(true, accessToken);
+        if (renewedToken && renewedToken !== accessToken) {
+          accessToken = renewedToken;
+          response = await fetch(backend.chatEndpoint, { ...requestOptions, headers: chatHeaders(accessToken) });
+        }
+      }
       let data = {};
       let replyText = '';
       if (response.ok && response.headers.get('content-type')?.includes('text/event-stream') && response.body) {
@@ -898,7 +941,6 @@
         replyText = String(data.content || '').trim();
       }
       if (response.status === 401) {
-        saveAuthSession(null);
         pendingSendAfterAuth = true;
         openAuthModal();
       }
