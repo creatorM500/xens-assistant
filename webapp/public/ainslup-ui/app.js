@@ -383,12 +383,26 @@
       }
       const byId = new Map((ownsLocalChats ? state.chats : []).map(chat => [chat.id, chat]));
       rows.forEach(row => {
-        const chat = row.data;
-        if (chat && Array.isArray(chat.messages) && chat.id === row.id) {
-          const local = byId.get(row.id);
-          if (!local || Number(row.updated_at && Date.parse(row.updated_at)) > Number(local.updatedAt || 0)) byId.set(row.id, {
-            ...chat, title: row.title, updatedAt: Date.parse(row.updated_at) || chat.updatedAt,
-            pinned: row.pinned ?? chat.pinned, archived: row.archived ?? chat.archived
+        const storedChat = row.data;
+        if (!storedChat || !Array.isArray(storedChat.messages)) return;
+        const rowUpdatedAt = Date.parse(row.updated_at) || Date.now();
+        const chat = {
+          ...storedChat,
+          id: row.id,
+          title: row.title || storedChat.title || 'Sin título',
+          createdAt: Date.parse(row.created_at) || storedChat.createdAt || rowUpdatedAt,
+          updatedAt: rowUpdatedAt,
+          messages: storedChat.messages.map(message => ({
+            ...message,
+            text: message.text ?? message.content ?? ''
+          }))
+        };
+        const local = byId.get(row.id);
+        if (!local || rowUpdatedAt > Number(local.updatedAt || 0)) {
+          byId.set(row.id, {
+            ...chat,
+            pinned: storedChat.pinned,
+            archived: storedChat.archived
           });
         }
       });
