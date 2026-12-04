@@ -718,7 +718,9 @@
         ...historyWindow.map(message => ({ role: message.role, content: message.text }))
       ];
       const needsWebTools = true;
-      const streamReply = !needsWebTools;
+      // Keep search/tools enabled, but stream the final assistant answer once
+      // the backend has finished any tool calls.
+      const streamReply = true;
       const apiModelAlias = ({ auto: 'auto', fast: 'Flash', think: 'Think', code: 'Code' })[state.selectedModelId] || 'auto';
       const response = await fetch(backend.chatEndpoint, {
         method: 'POST',
