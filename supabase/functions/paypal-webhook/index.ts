@@ -70,7 +70,10 @@ async function verifyWebhook(req: Request, body: string): Promise<boolean> {
   if (!token) return false;
   const url = new URL(req.url);
   const webhookId = Deno.env.get("XENS_PAYPAL_WEBHOOK_ID") ?? "";
-  if (!webhookId) return true; // sin webhook id configurado: confiar (solo para staging)
+  if (!webhookId) {
+    console.error("XENS_PAYPAL_WEBHOOK_ID is not configured; rejecting webhook");
+    return false;
+  }
   const r = await fetch(`${API}/v1/notifications/verify-webhook-signature`, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },

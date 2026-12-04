@@ -37,6 +37,9 @@ const TIER_CREDITS: Record<string, number> = { free: 5000, lite: 15000, pro: 350
 // Facturación unificada: todo por OpenRouter (un solo pago).
 // MISTRAL_KEY queda solo como último recurso si OpenRouter cae.
 const XENS_ALIAS_MAP: Record<string, {provider:string, model:string}> = {
+  fast: {provider:"radeon", model:"Qwen3.8-27B"},
+  think: {provider:"openrouter", model:"xiaomi/mimo-v2.6-flash"},
+  code: {provider:"openrouter", model:"qwen/qwen-2.5-coder-32b-instruct"},
   Flash: {provider:"radeon", model:"Qwen3.8-27B"},
   Core: {provider:"openrouter", model:"deepseek/deepseek-v4.1-flash"},
   Think: {provider:"openrouter", model:"xiaomi/mimo-v2.6-flash"},
@@ -60,9 +63,17 @@ const FREE_FALLBACKS = [
   "google/gemma-4-31b-it:free",
   "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
 ];
+function reasoningEffortFor(model:string, level:number):string|null{
+  const name=model.toLowerCase();
+  if(name.includes("deepseek-v4.1-flash"))return level<=2?"low":level<=4?"high":"max";
+  if(name.includes("qwen3.8-27b"))return level<=2?"low":level<=4?"medium":"xhigh";
+  if(name.includes("mimo-v2.6-flash"))return level<=2?"low":level<=4?"medium":"high";
+  return null;
+}
 
 const CORS_ALLOWED_ORIGINS = new Set([
   "https://ainslup-web.onrender.com",
+  "https://ainslup.svyteck.com",
   ...[Deno.env.get("XENS_WEB_APP_URL") ?? ""].map((value) => {
     try { return new URL(value).origin; } catch { return ""; }
   }),
@@ -518,7 +529,7 @@ async function chargeToolChat(caller:any, usage:any, actionCount:number, model="
     if(lic) await rpc("record_usage_tokens",{p_license_id:lic.id,p_period:period,p_tokens_in:Number(usage?.prompt_tokens??0),p_tokens_out:Number(usage?.completion_tokens??0)});
   }
 }
-async function handleWebToolChat(messages:any[], tier:string, requestedModel:string, caller:any, forceSearch:boolean=false):Promise<Response|null>{
+async function handleWebToolChat(messages:any[], tier:string, requestedModel:string, caller:any, forceSearch:boolean=false, reasoningLevel=4, streamFinal=false):Promise<Response|null>{
   const rawConversation=[{role:"system",content:WEB_TOOL_INSTRUCTIONS},...messages.map(item=>({...item}))];
   const systemMessages=rawConversation.filter((item:any)=>item?.role==="system").map((item:any)=>String(item.content??"").trim()).filter(Boolean);
   const searchGuidance=`\n\nSi utilizas web_search, interpreta semánticamente la intención y redacta una consulta breve; no copies palabras de relleno ni errores tipográficos. Comprueba la pertinencia y fiabilidad de los resultados. Para rankings de modelos de IA, prioriza leaderboards y benchmarks independientes reconocidos (por ejemplo, Artificial Analysis, LMArena o Hugging Face) frente a diccionarios y listicles comerciales. Si los resultados son irrelevantes o débiles, intenta una consulta alternativa enfocada en benchmarks o fuentes primarias. Responde con las fuentes recuperadas y cita sus URLs; si tras ese intento no hay fuentes fiables, dilo sin inventar.`;
@@ -551,6 +562,8 @@ async function handleWebToolChat(messages:any[], tier:string, requestedModel:str
     }
     for(const candidate of candidates){
       const payload:any={model:candidate.model,messages:roundConversation,temperature:finalizing ? 0.2 : 0.3,max_tokens:2000};
+      const effort=reasoningEffortFor(candidate.model,reasoningLevel);
+      if(effort)payload.reasoning={effort,exclude:true};
       payload.tools=WEB_TOOL_SCHEMAS;
       payload.tool_choice=finalizing?"none":(forceSearch&&round===0)?{type:"function",function:{name:"web_search"}}:"auto";
       const attempt=await requestToolModel(candidate.url,candidate.key,payload);
@@ -585,8 +598,14 @@ async function handleWebToolChat(messages:any[], tier:string, requestedModel:str
       const rawContent=String(msg.content??"");
       let content=safeAssistantContent(rawContent);
       const leakedSearchBlock=events.some((event)=>event.name==="web_search")&&/(?:^|\n)Consulta:\s*.+\nFuente:\s*.+\nURL:\s*https?:\/\//m.test(content);
-        if(finalizing&&(!content||isToolPayload(rawContent)||leakedSearchBlock)&&round<6)continue;
+      if(finalizing&&(!content||isToolPayload(rawContent)||leakedSearchBlock)&&round<6)continue;
       if(leakedSearchBlock||finalizing&&(!content||isToolPayload(rawContent)))content=searchFallbackAnswer(searchResults);
+      if(streamFinal){
+        for(const candidate of candidates){
+          const streamed=await tryStream(candidate.url,candidate.key,candidate.model,roundConversation,[],caller,reasoningLevel,totalUsage,events.length+1);
+          if(streamed)return streamed;
+        }
+      }
       await chargeToolChat(caller,totalUsage,events.length+1,String(data?.model??model));
       return json(200,{content,tool_events:events,images,model:data?.model??model,tier,tools_available:true});
     }
@@ -629,6 +648,8 @@ async function handleChat(req: Request, auth:string, body:any): Promise<Response
   const messages=body?.messages; if(!Array.isArray(messages)||messages.length===0) return json(400,{error:"messages required"});
   if(messages.length>100||new TextEncoder().encode(JSON.stringify(body)).length>1_000_000)return json(413,{error:"Conversation is too large"});
   if(messages.some((message:any)=>!message||!["system","user","assistant","tool"].includes(message.role)))return json(400,{error:"Invalid message format"});
+  const selectedMode=String(body?.xens_mode??body?.xens_model??"auto").trim().toLowerCase();
+  const reasoningLevel=Math.max(1,Math.min(5,Math.round(Number(body?.reasoning_level)||4)));
   // Authorize and reserve quotas before web search, tools, or provider work.
   let lic:any=null;
   if(caller.kind==="license"){
@@ -646,6 +667,20 @@ async function handleChat(req: Request, auth:string, body:any): Promise<Response
     if(charged==="limit")return json(402,{error:`Alcanzaste el límite de Xens Credits de tu plan (${TIER_CREDITS[tier]??TIER_CREDITS.free} al mes). Se renuevan el 1º.`});
   }
   messages.splice(0,0,{role:"system",content:AINSLUP_WEB_IDENTITY});
+  const modeInstructions:Record<string,string>={
+    think:"MODO THINK: analiza con cuidado, revisa supuestos y comprueba la coherencia antes de responder. No muestres razonamiento interno; entrega solo conclusiones y explicación útil.",
+    code:"MODO CODE: prioriza soluciones de programación correctas, mantenibles y seguras. Si aplica, incluye código ejecutable, casos límite y pruebas breves.",
+    fast:"MODO FAST: prioriza una respuesta directa, clara y breve; amplía solo si la tarea lo necesita.",
+  };
+  if(modeInstructions[selectedMode])messages.splice(1,0,{role:"system",content:modeInstructions[selectedMode]});
+  const reasoningGuidance=[
+    "Usa un nivel ligero de análisis; responde con lo esencial.",
+    "Usa un análisis breve y directo, sin perder precisión.",
+    "Equilibra rapidez y análisis; revisa los puntos importantes.",
+    "Analiza cuidadosamente los supuestos y verifica la coherencia antes de responder.",
+    "Dedica un análisis profundo a los casos límite y posibles alternativas; responde con conclusiones claras, sin revelar razonamiento interno.",
+  ][reasoningLevel-1];
+  messages.splice(1,0,{role:"system",content:`NIVEL DE PENSAMIENTO (${reasoningLevel}/5): ${reasoningGuidance}`});
   const incomingUserMessages=messages.filter((item:any)=>item?.role==="user");
   const userTextsForIntent=incomingUserMessages.map((item:any)=>{
     const text=typeof item.content==="string"?item.content:Array.isArray(item.content)?item.content.filter((part:any)=>part?.type==="text").map((part:any)=>part.text).join(" "):String(item.content??"");
@@ -715,7 +750,8 @@ async function handleChat(req: Request, auth:string, body:any): Promise<Response
     const needsTool=/\b(qué\s+d[ií]a|que dia|fecha|hora|hoy|busca|buscar|búsqueda|internet|web|investiga|investigar|consulta|fuentes?|clima|tiempo|temperatura|noticias?|precio|cotización|actual|ahora|últim[oa]|reciente|semana|\d{4})\b/i.test(latestRequest);
     const selfModelQuestion=/\b(?:qu[eé]\s+modelo\s+(?:eres|usas|utilizas)|(?:qu[eé]\s+)?modelo\s+(?:eres|usas|utilizas)|what\s+model\s+are\s+you)\b/i.test(latestRequest);
     const needsWebSearch=!selfModelQuestion&&/\b(busca|buscar|búsqueda|internet|web|investiga|investigar|consulta|fuentes?|clima|tiempo|temperatura|noticias?|precio|cotización|actual|ahora|últim[oa]|reciente|semana|\d{4})\b/i.test(latestRequest);
-    const toolResponse=await handleWebToolChat(messages,tier,String(body?.model??""),caller,needsWebSearch||wantsSearch);
+    const streamFinal=body?.stream!==false&&body?.xens_stream!==false;
+    const toolResponse=await handleWebToolChat(messages,tier,String(body?.model??""),caller,needsWebSearch||wantsSearch,reasoningLevel,streamFinal);
     if(toolResponse) return toolResponse;
     const toolInstructionIndex=messages.findIndex((item:any)=>item?.role==="system"&&item?.content===WEB_TOOL_INSTRUCTIONS);
     if(toolInstructionIndex>=0) messages.splice(toolInstructionIndex,1);
@@ -735,10 +771,10 @@ async function handleChat(req: Request, auth:string, body:any): Promise<Response
     }
   }
   // stream flag — always prefer stream for word-by-word (reduces perceived latency)
-  if(body?.tool_mode!==true && (body?.stream || body?.xens_stream !== false)) {
+  if(body?.stream!==false&&body?.xens_stream!==false) {
     // if caller wants streaming but didn't set stream, we upgrade to stream when not needing tools? keep tools streaming
     // For tool-calling, streaming still works with tool_calls chunked
-    return handleChatStream(messages, body?.tools, tier, String(body?.model ?? ""),caller);
+    return handleChatStream(messages, body?.tools, tier, String(body?.model ?? ""),caller,reasoningLevel);
   }
   // Todo por OpenRouter (facturación unificada). Mistral directo solo
   // como último recurso si OpenRouter cae.
@@ -751,6 +787,9 @@ async function handleChat(req: Request, auth:string, body:any): Promise<Response
   const providerName=(url:string)=>url.includes("radeon-global")?"Radeon Cloud":url.includes("openrouter.ai")?"OpenRouter":url.includes("mistral.ai")?"Mistral":"Proveedor";
   async function tryUpstream(url:string,key:string,mdl:string):Promise<boolean>{
     (llmPayload as any).model=mdl;
+    const effort=url.includes("openrouter.ai")?reasoningEffortFor(mdl,reasoningLevel):null;
+    if(effort)(llmPayload as any).reasoning={effort,exclude:true};
+    else delete (llmPayload as any).reasoning;
     const sourceMessages=selfModelQuestion
       ? [{role:"system",content:`Si el usuario pregunta qué modelo eres, responde con transparencia: eres AINSLUP y en esta solicitud estás usando el modelo ${mdl} del proveedor ${url.includes("radeon-global")?"Radeon Cloud":url.includes("openrouter.ai")?"OpenRouter":"Mistral"}. No busques en la web para responder esto.`},...messages]
       : messages;
@@ -791,7 +830,8 @@ async function handleChat(req: Request, auth:string, body:any): Promise<Response
   if(paidFallback!==model) queue.push(paidFallback);
   for(const m of FREE_FALLBACKS){ if(m!==model && m!==paidFallback) queue.push(m); }
   let radeonOk = false;
-  if((tier==="free"||tier==="lite") && RADEON_KEY){
+  const preferRadeonForBase=(tier==="free"||tier==="lite")&&RADEON_KEY&&model.toLowerCase().includes("qwen3.8-27b");
+  if(preferRadeonForBase){
     radeonOk = await tryUpstream(RADEON_URL,RADEON_KEY,RADEON_MODEL);
   }
   if(!radeonOk && OPENROUTER_KEY){
@@ -833,15 +873,15 @@ async function handleChat(req: Request, auth:string, body:any): Promise<Response
   if(lic) await rpc("record_usage_tokens",{p_license_id:lic.id,p_period:period,p_tokens_in:Number(up?.usage?.prompt_tokens??0),p_tokens_out:Number(up?.usage?.completion_tokens??0)});
   return json(200,{content:safeAssistantContent(content),tool_calls:msg.tool_calls??[],tool_events:[],tools_available:true,model:up?.model??model,usage:up?.usage??null,tier});
 }
-function meterProviderStream(body:ReadableStream<Uint8Array>,caller:any,model:string):ReadableStream<Uint8Array>{
+function meterProviderStream(body:ReadableStream<Uint8Array>,caller:any,model:string,initialUsage:any=null,actionCount=1):ReadableStream<Uint8Array>{
   const decoder=new TextDecoder();
   const encoder=new TextEncoder();
-  let pending="",usage:any=null;
+  let pending="",streamUsage:any=null;
   const consumeLine=(line:string)=>{
     if(!line.startsWith("data:"))return;
     const data=line.slice(5).trim();
     if(!data||data==="[DONE]")return;
-    try{const parsed=JSON.parse(data);if(parsed?.usage)usage=parsed.usage;}catch{}
+    try{const parsed=JSON.parse(data);if(parsed?.usage)streamUsage=parsed.usage;}catch{}
   };
   return body.pipeThrough(new TransformStream<Uint8Array,Uint8Array>({
     transform(chunk,controller){
@@ -853,11 +893,15 @@ function meterProviderStream(body:ReadableStream<Uint8Array>,caller:any,model:st
     async flush(controller){
       pending+=decoder.decode();
       if(pending)consumeLine(pending);
-      await chargeToolChat(caller,usage,1,model);
+      const usage=initialUsage||streamUsage?{
+        prompt_tokens:Number(initialUsage?.prompt_tokens??0)+Number(streamUsage?.prompt_tokens??0),
+        completion_tokens:Number(initialUsage?.completion_tokens??0)+Number(streamUsage?.completion_tokens??0),
+      }:null;
+      await chargeToolChat(caller,usage,actionCount,model);
     },
   }));
 }
-async function tryStream(url:string,key:string,mdl:string,messages:any,tools:any,caller:any):Promise<Response|null>{
+async function tryStream(url:string,key:string,mdl:string,messages:any,tools:any,caller:any,reasoningLevel=4,initialUsage:any=null,actionCount=1):Promise<Response|null>{
   // Some providers (notably Mistral-compatible APIs) reject a system message
   // unless it is the first message. Non-streaming requests already normalize
   // system messages this way; keep the streaming path consistent, including
@@ -871,7 +915,10 @@ async function tryStream(url:string,key:string,mdl:string,messages:any,tools:any
   const normalizedMessages=systemMessages.length
     ? [{role:"system",content:systemMessages.join("\n\n")},...conversationMessages]
     : conversationMessages;
-  const payload:any={model:mdl,messages:normalizedMessages,temperature:0.3,max_tokens:2000,stream:true,stream_options:{include_usage:true}}; if(Array.isArray(tools)&&tools.length>0) payload.tools=tools.slice(0,32);
+  const payload:any={model:mdl,messages:normalizedMessages,temperature:0.3,max_tokens:2000,stream:true,stream_options:{include_usage:true}};
+  const effort=url.includes("openrouter.ai")?reasoningEffortFor(mdl,reasoningLevel):null;
+  if(effort)payload.reasoning={effort,exclude:true};
+  if(Array.isArray(tools)&&tools.length>0)payload.tools=tools.slice(0,32);
   const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(), 25000);
   const provider=url.includes("radeon-global")?"Radeon":url.includes("openrouter.ai")?"OpenRouter":url.includes("mistral.ai")?"Mistral":"unknown";
   try{
@@ -883,19 +930,20 @@ async function tryStream(url:string,key:string,mdl:string,messages:any,tools:any
     // Passthrough directo del body nativo (el re-empaquetado manual con
     // ReadableStream rompía la entrega en este runtime: 200 vacío).
     clearTimeout(t);
-    return new Response(meterProviderStream(r.body,caller,mdl),{headers:{"content-type":"text/event-stream", "cache-control":"no-cache", ...CORS}});
+    return new Response(meterProviderStream(r.body,caller,mdl,initialUsage,actionCount),{headers:{"content-type":"text/event-stream", "cache-control":"no-cache", ...CORS}});
   }catch(error){
     console.warn("LLM stream provider request failed",{provider,model:mdl,errorName:error instanceof Error?error.name:"UnknownError"});
     clearTimeout(t); return null;
   }
 }
-async function handleChatStream(messages:any, tools:any, tier:string, requestedModel:string="",caller:any): Promise<Response>{
+async function handleChatStream(messages:any, tools:any, tier:string, requestedModel:string="",caller:any,reasoningLevel=4): Promise<Response>{
   const base = requestedModel || (DEFAULT_MODELS[tier] ?? DEFAULT_MODELS.free);
   const isMistral = base.includes("mistral") || base.includes("codestral") || base.includes("pixtral");
   // Radeon primero en free/lite; OpenRouter sigue como proveedor principal del
   // resto y Radeon queda como fallback antes de Mistral.
   const cands: Array<{url:string,key:string,mdl:string}> = [];
-  if((tier==="free"||tier==="lite") && RADEON_KEY) cands.push({url:RADEON_URL,key:RADEON_KEY,mdl:RADEON_MODEL});
+  const preferRadeonForBase=(tier==="free"||tier==="lite")&&RADEON_KEY&&base.toLowerCase().includes("qwen3.8-27b");
+  if(preferRadeonForBase) cands.push({url:RADEON_URL,key:RADEON_KEY,mdl:RADEON_MODEL});
   if(OPENROUTER_KEY) cands.push({url:"https://openrouter.ai/api/v1/chat/completions",key:OPENROUTER_KEY,mdl:base});
   if(OPENROUTER_KEY){
     for(const m of ["deepseek/deepseek-v4.1-flash", ...FREE_FALLBACKS]){
@@ -903,6 +951,7 @@ async function handleChatStream(messages:any, tools:any, tier:string, requestedM
       cands.push({url:"https://openrouter.ai/api/v1/chat/completions",key:OPENROUTER_KEY,mdl:m});
     }
   }
+  if((tier==="free"||tier==="lite")&&RADEON_KEY&&!preferRadeonForBase) cands.push({url:RADEON_URL,key:RADEON_KEY,mdl:RADEON_MODEL});
   if(RADEON_KEY && tier!=="free" && tier!=="lite") cands.push({url:RADEON_URL,key:RADEON_KEY,mdl:RADEON_MODEL});
   // Keep the streaming fallback aligned with handleChat: Free can fall back
   // to Mistral even when its selected model is MiMo or another provider.
@@ -912,7 +961,7 @@ async function handleChatStream(messages:any, tools:any, tier:string, requestedM
     mdl:isMistral?base:"mistral-small-2506",
   });
   for(const c of cands){
-    const s=await tryStream(c.url,c.key,c.mdl,messages,tools,caller);
+    const s=await tryStream(c.url,c.key,c.mdl,messages,tools,caller,reasoningLevel);
     if(s) return s;
   }
   console.error("All LLM stream provider attempts failed",{tier,model:base,attempts:cands.length});
