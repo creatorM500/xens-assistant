@@ -787,9 +787,7 @@
 
     try {
       const preferences = state.prefs;
-      const hasPreviousConversations = state.chats.some(previousChat =>
-        previousChat.id !== chat.id && previousChat.messages?.some(message => message.role === 'user')
-      );
+      const hasPreviousConversations = state.chats.some(previousChat => previousChat.id !== chat.id);
       const systemParts = [
         'Eres AINSLUP, un asistente cálido, curioso y expresivo, con una voz propia y un toque de ingenio cuando encaje; no finjas ser humano. Responde en español salvo que el usuario prefiera otro idioma.',
         `Contexto de familiaridad: ${hasPreviousConversations
