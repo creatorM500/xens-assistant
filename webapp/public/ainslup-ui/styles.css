@@ -78,8 +78,6 @@ button { cursor: pointer; border: none; background: none; }
 .app-shell.sidebar-collapsed .sidebar { width: 0; min-width: 0; padding-left: 0; padding-right: 0; overflow: hidden; border-right: none; }
 .sidebar-header { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 14px; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text-primary); }
-.brand-logo { width: 26px; height: 26px; color: var(--accent-light); display: grid; place-items: center; }
-.brand-logo svg { width: 24px; height: 24px; filter: drop-shadow(0 0 8px var(--accent-glow)); }
 .brand-name { font-size: 1.05rem; font-weight: 700; letter-spacing: 0.04em; }
 .icon-btn {
   width: 32px; height: 32px; border-radius: 8px; display: inline-grid; place-items: center;
@@ -192,7 +190,6 @@ html[data-theme="obsidian"] .new-chat-btn:hover {
 .view-section[hidden], [hidden] { display: none !important; }
 .chat-scroll { flex: 1; overflow-y: auto; padding: 12px 24px 24px; display: flex; flex-direction: column; }
 .empty-state { margin: auto; width: 100%; max-width: var(--chat-max-width); display: flex; flex-direction: column; align-items: center; text-align: center; padding: 20px 0 36px; }
-.hero-sparkle { width: 44px; height: 44px; margin-bottom: 18px; filter: drop-shadow(0 0 18px var(--accent-glow)); }
 .hero-title { margin: 0 0 10px; font-size: clamp(1.75rem, 3vw, 2.35rem); font-weight: 700; letter-spacing: -0.025em; }
 .hero-subtitle { margin: 0 0 30px; font-size: 0.96rem; color: var(--text-secondary); }
 .suggestion-grid { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -696,7 +693,6 @@ kbd { font-family: var(--font-mono); font-size: 0.72rem; padding: 3px 7px; borde
 #view-images .image-ideas-grid.feature-notice { display:block; }
 #view-images .subview-inner { min-height:calc(100vh - 150px); display:grid; place-items:center; }
 #view-images .image-create-workspace { width:min(100%,760px); margin:-5vh auto 0; text-align:center; }
-#view-images .image-create-mark { display:grid; place-items:center; width:40px; height:40px; margin:0 auto 14px; border-radius:13px; background:linear-gradient(145deg,#ffd45d,#ff9f43); color:#211625; font-size:23px; box-shadow:0 8px 28px #f6b64a33; }
 #view-images .image-create-workspace h2 { margin:0; font-size:clamp(1.8rem,4vw,2.4rem); letter-spacing:-.04em; }
 #view-images .image-create-subtitle { margin:10px 0 28px; color:var(--text-secondary); font-size:1rem; }
 #view-images .image-composer { padding:7px 12px 8px; border:1px solid rgba(255,255,255,.09); border-radius:17px; background:linear-gradient(145deg,#1d1d21,#17171b); text-align:left; box-shadow:0 16px 42px rgba(0,0,0,.25),inset 0 1px rgba(255,255,255,.025); transition:border-color .18s,box-shadow .18s; }
@@ -827,16 +823,6 @@ kbd { font-family: var(--font-mono); font-size: 0.72rem; padding: 3px 7px; borde
   padding: 0;
   transform: translate(-50%, -50%);
   pointer-events: none;
-}
-#view-chat:has(#emptyState:not([hidden])) .hero-sparkle {
-  width: 36px;
-  height: 36px;
-  margin: 0 0 18px;
-  filter: drop-shadow(0 0 20px var(--accent-glow));
-}
-#view-chat:has(#emptyState:not([hidden])) .hero-sparkle svg {
-  width: 100%;
-  height: 100%;
 }
 #view-chat:has(#emptyState:not([hidden])) .hero-title {
   max-width: 760px;
@@ -1211,7 +1197,6 @@ kbd { font-family: var(--font-mono); font-size: 0.72rem; padding: 3px 7px; borde
 }
 @media (max-height: 620px) {
   #view-chat:has(#emptyState:not([hidden])) .empty-state { top: 29%; }
-  #view-chat:has(#emptyState:not([hidden])) .hero-sparkle { display: none; }
   #view-chat:has(#emptyState:not([hidden])) .composer-dock { top: 52%; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1221,9 +1206,6 @@ kbd { font-family: var(--font-mono); font-size: 0.72rem; padding: 3px 7px; borde
 /* Gemini-inspired hierarchy, preserving AINSLUP's indigo-violet identity. */
 .sidebar {
   background: var(--bg-sidebar);
-}
-.brand-logo svg {
-  filter: drop-shadow(0 0 8px var(--accent-glow));
 }
 html[data-theme="obsidian"] .new-chat-btn {
   border-color: rgba(140, 124, 255, 0.42);
@@ -1295,12 +1277,6 @@ html[data-theme="obsidian"] #view-chat:has(#emptyState:not([hidden]))::before {
     transparent 100%
   );
   animation-duration: 12s;
-}
-html[data-theme="obsidian"] #view-chat:has(#emptyState:not([hidden])) .hero-sparkle {
-  width: 36px;
-  height: 36px;
-  margin-bottom: 16px;
-  filter: drop-shadow(0 0 20px var(--accent-glow));
 }
 html[data-theme="obsidian"] #view-chat:has(#emptyState:not([hidden])) .hero-title {
   font-size: clamp(1.8rem, 2.8vw, 2.35rem);
