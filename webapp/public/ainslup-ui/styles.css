@@ -1475,3 +1475,43 @@ html[data-theme="obsidian"] .user-card {
     height: 44px;
   }
 }
+
+/* Give conversation history more vertical room on shorter screens. */
+html[data-theme="obsidian"] .sidebar-header {
+  padding-bottom: 6px;
+}
+html[data-theme="obsidian"] .sidebar-action {
+  margin-bottom: 6px;
+}
+html[data-theme="obsidian"] .new-chat-btn {
+  min-height: 38px;
+  padding-block: 7px;
+}
+html[data-theme="obsidian"] .sidebar-nav {
+  gap: 0;
+  margin-bottom: 7px;
+}
+html[data-theme="obsidian"] .nav-item {
+  min-height: 33px;
+  padding-block: 5px;
+}
+html[data-theme="obsidian"] .sidebar-section {
+  margin-bottom: 6px;
+}
+html[data-theme="obsidian"] .section-label {
+  padding-bottom: 4px;
+}
+html[data-theme="obsidian"] .workspace-pill {
+  min-height: 34px;
+  padding-block: 6px;
+}
+html[data-theme="obsidian"] .history-header .icon-btn {
+  width: 28px;
+  height: 28px;
+}
+@media (max-width: 920px) {
+  html[data-theme="obsidian"] .history-header .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+}
