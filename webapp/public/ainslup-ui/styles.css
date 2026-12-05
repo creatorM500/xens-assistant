@@ -1218,105 +1218,89 @@ kbd { font-family: var(--font-mono); font-size: 0.72rem; padding: 3px 7px; borde
   #view-chat:has(#emptyState:not([hidden]))::before { animation: none; }
 }
 
-/* Calm, Gemini-inspired chat workspace; retain AINSLUP's violet identity. */
-html[data-theme="obsidian"] {
-  --bg-main: #111112;
-  --bg-sidebar: #1c1c1e;
-  --bg-surface: #202023;
-  --bg-elevated: #262629;
-  --bg-hover: #2b2b2f;
-  --bg-composer: #202023;
-  --bg-user-bubble: #29292d;
-  --border-subtle: rgba(255, 255, 255, 0.055);
-  --border-default: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.15);
-  --text-primary: #f1f1f2;
-  --text-secondary: #b7b7bc;
-  --text-muted: #85858d;
-}
-
+/* Gemini-inspired hierarchy, preserving AINSLUP's indigo-violet identity. */
 .sidebar {
   background: var(--bg-sidebar);
 }
 .brand-logo svg {
-  filter: none;
+  filter: drop-shadow(0 0 8px var(--accent-glow));
 }
-.new-chat-btn {
-  border-color: transparent;
-  background: #28282b;
+html[data-theme="obsidian"] .new-chat-btn {
+  border-color: rgba(140, 124, 255, 0.42);
+  background: linear-gradient(135deg, rgba(109, 94, 252, 0.16), rgba(140, 124, 255, 0.08));
 }
-.new-chat-btn:hover {
-  border-color: transparent;
-  background: #333337;
-  box-shadow: none;
+html[data-theme="obsidian"] .new-chat-btn:hover {
+  border-color: var(--accent-light);
+  background: linear-gradient(135deg, rgba(109, 94, 252, 0.25), rgba(140, 124, 255, 0.14));
+  box-shadow: 0 0 18px rgba(109, 94, 252, 0.16);
 }
 .nav-item svg {
-  color: var(--text-secondary);
+  color: var(--accent-light);
 }
 html[data-theme="obsidian"] .nav-item:hover,
 html[data-theme="obsidian"] .nav-item.active {
-  background: #2a2a2d;
+  background: var(--accent-soft);
 }
 html[data-theme="obsidian"] .workspace-pill {
-  background: transparent;
-  border-color: transparent;
+  background: rgba(255, 255, 255, 0.045);
+  border-color: var(--border-subtle);
 }
 html[data-theme="obsidian"] .workspace-pill:hover {
   background: var(--bg-hover);
 }
 html[data-theme="obsidian"] .workspace-pill.active .pulse-ring {
-  border-color: var(--text-secondary);
-  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--accent-light);
+  background: var(--accent-soft);
 }
 html[data-theme="obsidian"] .main-area {
   background:
-    radial-gradient(ellipse 54% 52% at 50% 45%, rgba(72, 86, 155, 0.09), transparent 100%),
+    radial-gradient(circle at 50% 18%, rgba(109, 94, 252, 0.055), transparent 52%),
     var(--bg-main);
 }
 .topbar {
   padding-inline: 24px;
 }
 .free-beta-badge {
-  display: none;
+  display: inline-flex;
 }
 .status-cluster {
-  gap: 10px;
-  padding: 0;
-  background: transparent;
-  border-color: transparent;
+  gap: 5px;
+  padding: 4px 5px;
+  background: rgba(255, 255, 255, 0.025);
+  border-color: var(--border-subtle);
 }
 .cluster-pill,
 .cluster-pill:hover {
-  border-color: transparent;
-  background: transparent;
+  border-color: var(--border-default);
+  background: var(--bg-surface);
 }
 .cluster-pill:hover {
   color: var(--text-primary);
 }
 .cluster-pill.preview-status {
-  padding-inline: 2px;
-  color: var(--text-muted);
+  padding-inline: 11px;
+  color: var(--text-secondary);
   font-size: 0.74rem;
 }
 .status-dot {
   width: 6px;
   height: 6px;
-  box-shadow: none;
+  box-shadow: 0 0 8px rgba(97, 209, 144, 0.6);
 }
 html[data-theme="obsidian"] #view-chat:has(#emptyState:not([hidden]))::before {
   background: radial-gradient(
-    ellipse 56% 48% at 50% 46%,
-    color-mix(in srgb, var(--accent) 17%, rgba(63, 82, 160, 0.12)) 0%,
-    rgba(53, 61, 112, 0.045) 48%,
+    ellipse 56% 50% at 50% 46%,
+    color-mix(in srgb, var(--accent) 24%, transparent) 0%,
+    color-mix(in srgb, var(--accent) 10%, transparent) 46%,
     transparent 100%
   );
   animation-duration: 12s;
 }
 html[data-theme="obsidian"] #view-chat:has(#emptyState:not([hidden])) .hero-sparkle {
-  width: 30px;
-  height: 30px;
+  width: 36px;
+  height: 36px;
   margin-bottom: 16px;
-  filter: drop-shadow(0 0 14px var(--accent-glow));
+  filter: drop-shadow(0 0 20px var(--accent-glow));
 }
 html[data-theme="obsidian"] #view-chat:has(#emptyState:not([hidden])) .hero-title {
   font-size: clamp(1.8rem, 2.8vw, 2.35rem);
@@ -1329,9 +1313,9 @@ html[data-theme="obsidian"] #view-chat:has(#emptyState:not([hidden])) .composer-
 html[data-theme="obsidian"] #view-chat:has(#emptyState:not([hidden])) .composer-box {
   min-height: 62px;
   padding: 9px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.075);
+  border: 1px solid rgba(140, 124, 255, 0.25);
   border-radius: 28px;
-  background: rgba(31, 31, 34, 0.94);
+  background: color-mix(in srgb, var(--bg-composer) 92%, transparent);
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2), inset 0 1px rgba(255, 255, 255, 0.025);
 }
 html[data-theme="obsidian"] #view-chat:has(#emptyState:not([hidden])) .composer-box:focus-within {
@@ -1344,7 +1328,7 @@ html[data-theme="obsidian"] #view-chat:has(#emptyState:not([hidden])) .composer-
   font-size: 0.94rem;
 }
 html[data-theme="obsidian"] .composer-box {
-  border-color: rgba(255, 255, 255, 0.075);
+  border-color: rgba(140, 124, 255, 0.25);
   background: var(--bg-composer);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
 }
@@ -1357,13 +1341,22 @@ html[data-theme="obsidian"] .send-btn {
   width: 36px;
   height: 36px;
 }
-html[data-theme="obsidian"] .send-btn {
-  background: #343438;
-  color: #f4f4f5;
+html[data-theme="obsidian"] .composer-icon-btn {
+  border-color: rgba(140, 124, 255, 0.2);
+  background: rgba(140, 124, 255, 0.1);
+  color: var(--accent-light);
 }
-html[data-theme="obsidian"] .send-btn:not(:disabled):hover {
-  background: var(--accent);
+html[data-theme="obsidian"] .composer-icon-btn:hover {
+  border-color: var(--accent-light);
+  background: rgba(140, 124, 255, 0.2);
+  color: var(--text-primary);
+}
+html[data-theme="obsidian"] .send-btn {
+  background: linear-gradient(135deg, var(--accent), var(--accent-light));
   color: white;
+}
+html[data-theme="obsidian"] .send-btn:disabled {
+  background: rgba(140, 124, 255, 0.25);
 }
 html[data-theme="obsidian"] .user-bubble {
   border-color: transparent;
