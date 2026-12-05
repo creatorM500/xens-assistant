@@ -1378,3 +1378,124 @@ html[data-theme="obsidian"] .user-bubble {
     padding-block: 9px;
   }
 }
+
+/* Sidebar composition inspired by Gemini; its original navy background stays intact. */
+html[data-theme="obsidian"] {
+  --sidebar-width: 248px;
+}
+html[data-theme="obsidian"] .sidebar {
+  padding: 14px 10px 12px;
+}
+html[data-theme="obsidian"] .sidebar-header {
+  padding: 2px 2px 12px;
+}
+html[data-theme="obsidian"] .brand {
+  gap: 8px;
+}
+html[data-theme="obsidian"] .brand-name {
+  font-size: 1rem;
+  letter-spacing: 0.015em;
+}
+html[data-theme="obsidian"] .sidebar-header .circle-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: transparent;
+}
+html[data-theme="obsidian"] .sidebar-header .circle-btn:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+html[data-theme="obsidian"] .sidebar-action {
+  margin-bottom: 10px;
+}
+html[data-theme="obsidian"] .new-chat-btn {
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: #1a1928;
+}
+html[data-theme="obsidian"] .new-chat-btn:hover {
+  border-color: rgba(140, 124, 255, 0.18);
+  background: #211f34;
+  box-shadow: none;
+}
+html[data-theme="obsidian"] .sidebar-nav {
+  gap: 3px;
+  margin-bottom: 14px;
+}
+html[data-theme="obsidian"] .nav-item {
+  min-height: 38px;
+  gap: 12px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  color: #c4c2ce;
+  font-weight: 450;
+}
+html[data-theme="obsidian"] .nav-item svg {
+  width: 18px;
+  height: 18px;
+  color: #aaa6bb;
+}
+html[data-theme="obsidian"] .nav-item:hover {
+  background: rgba(255, 255, 255, 0.055);
+  color: var(--text-primary);
+}
+html[data-theme="obsidian"] .nav-item.active {
+  background: rgba(140, 124, 255, 0.12);
+  color: var(--text-primary);
+}
+html[data-theme="obsidian"] .nav-item.active svg {
+  color: var(--accent-light);
+}
+html[data-theme="obsidian"] .sidebar-section {
+  margin-bottom: 12px;
+}
+html[data-theme="obsidian"] .section-label {
+  padding-left: 11px;
+  font-size: 0.65rem;
+  letter-spacing: 0.075em;
+}
+html[data-theme="obsidian"] .workspace-pill {
+  min-height: 38px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  color: #d4d2dc;
+}
+html[data-theme="obsidian"] .workspace-pill.active {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: transparent;
+}
+html[data-theme="obsidian"] .workspace-pill.active .pulse-ring {
+  border-color: var(--accent-light);
+  background: var(--accent-soft);
+}
+html[data-theme="obsidian"] .history-header .section-label {
+  font-size: 0.65rem;
+}
+html[data-theme="obsidian"] .history-item {
+  min-height: 34px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  color: #c4c2ce;
+  font-size: 0.82rem;
+}
+html[data-theme="obsidian"] .history-item:hover {
+  background: rgba(255, 255, 255, 0.055);
+}
+html[data-theme="obsidian"] .history-item.active {
+  background: rgba(140, 124, 255, 0.12);
+}
+html[data-theme="obsidian"] .sidebar-footer {
+  padding-top: 8px;
+}
+html[data-theme="obsidian"] .user-card {
+  padding: 7px 6px;
+  border-radius: 10px;
+}
+@media (max-width: 920px) {
+  html[data-theme="obsidian"] .sidebar-header .circle-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
