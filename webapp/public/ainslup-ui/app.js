@@ -1554,15 +1554,45 @@
       .replace(/^### (.*)$/gm, '<h3>$1</h3>')
       .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
       .replace(/\*(.*?)\*/g, '<em>$1</em>')
-      .replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/^\- (.*)$/gm, '<li>$1</li>')
-      .replace(/(<li>.*<\/li>\n?)+/g, m => `<ul>${m}</ul>`)
+      .replace(/`([^`]+)`/g, '<code>$1</code>');
+
+    const markdownLists = [];
+    const lines = safe.split('\n');
+    const formattedLines = [];
+    for (let i = 0; i < lines.length;) {
+      if (!/^\s*-\s+/.test(lines[i])) {
+        formattedLines.push(lines[i++]);
+        continue;
+      }
+
+      const items = [];
+      while (i < lines.length) {
+        if (/^\s*-\s+/.test(lines[i])) {
+          items.push(`<li>${lines[i++].replace(/^\s*-\s+/, '')}</li>`);
+          continue;
+        }
+        if (!lines[i].trim() && /^\s*-\s+/.test(lines[i + 1] || '')) {
+          i++;
+          continue;
+        }
+        break;
+      }
+      const token = `@@MARKDOWNLIST_${markdownLists.length}@@`;
+      markdownLists.push(`<ul>${items.join('')}</ul>`);
+      formattedLines.push(token);
+    }
+
+    safe = formattedLines.join('\n')
       .replace(/\n\n/g, '</p><p>')
       .replace(/\n/g, '<br>');
 
     safe = `<p>${safe}</p>`.replace(/<p><\/p>/g, '');
     codeBlocks.forEach((html, i) => {
       const token = `@@CODEBLOCK_${i}@@`;
+      safe = safe.replace(`<p>${token}</p>`, html).replace(token, html);
+    });
+    markdownLists.forEach((html, i) => {
+      const token = `@@MARKDOWNLIST_${i}@@`;
       safe = safe.replace(`<p>${token}</p>`, html).replace(token, html);
     });
     links.forEach((html, i) => { safe = safe.replace(`@@MARKDOWNLINK_${i}@@`, html); });

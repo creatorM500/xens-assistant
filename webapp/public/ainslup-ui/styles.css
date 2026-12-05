@@ -204,14 +204,16 @@ html[data-theme="obsidian"] .new-chat-btn:hover {
 .thinking-toggle:hover { background: var(--bg-hover); }
 .thinking-body { padding: 10px 14px 12px; font-size: 0.82rem; line-height: 1.55; color: var(--text-muted); border-top: 1px solid var(--border-subtle); }
 .thinking-block.collapsed .thinking-body { display: none; }
-.assistant-prose { font-size: 0.965rem; line-height: 1.65; color: var(--text-primary); }
+.assistant-prose { font-size: 0.965rem; line-height: 1.55; color: var(--text-primary); }
 .assistant-prose a { color: var(--accent-light); text-decoration: underline; text-decoration-color: rgba(140, 124, 255, 0.55); text-underline-offset: 3px; overflow-wrap: anywhere; }
 .assistant-prose a:hover { color: var(--text-primary); text-decoration-color: currentColor; }
 .assistant-prose a:focus-visible { outline: 2px solid var(--accent-light); outline-offset: 2px; border-radius: 2px; }
-.assistant-prose p { margin: 0 0 12px; }
+.assistant-prose p { margin: 0 0 8px; }
 .assistant-prose p:last-child { margin-bottom: 0; }
-.assistant-prose ul, .assistant-prose ol { margin: 6px 0 12px; padding-left: 22px; }
-.assistant-prose li { margin-bottom: 5px; }
+.assistant-prose ul, .assistant-prose ol { margin: 4px 0 8px; padding-left: 22px; }
+.assistant-prose li { margin-bottom: 2px; }
+.assistant-prose li:last-child { margin-bottom: 0; }
+.assistant-prose li p { margin: 0; }
 .assistant-prose code { font-family: var(--font-mono); font-size: 0.86em; background: rgba(140, 124, 255, 0.12); padding: 2px 6px; border-radius: 5px; }
 .assistant-prose h3, .assistant-prose h4 { margin: 16px 0 8px; font-weight: 600; }
 .code-card { margin: 12px 0; border-radius: var(--radius-md); background: #0d0d15; border: 1px solid var(--border-default); overflow: hidden; }
