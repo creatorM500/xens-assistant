@@ -1217,16 +1217,16 @@ html[data-theme="obsidian"] #view-chat:has(#emptyState:not([hidden]))::before {
   animation-duration: 12s;
 }
 html[data-theme="obsidian"] #view-chat:has(#emptyState:not([hidden])) .hero-title {
-  font-size: clamp(1.8rem, 2.8vw, 2.35rem);
+  font-size: clamp(1.65rem, 2.4vw, 2rem);
   font-weight: 500;
   letter-spacing: -0.035em;
 }
 html[data-theme="obsidian"] #view-chat:has(#emptyState:not([hidden])) .composer-dock {
-  width: min(calc(100% - 40px), 720px);
+  width: min(calc(100% - 40px), 680px);
 }
 html[data-theme="obsidian"] #view-chat:has(#emptyState:not([hidden])) .composer-box {
-  min-height: 62px;
-  padding: 9px 12px;
+  min-height: 54px;
+  padding: 5px 10px;
   border: 1px solid rgba(140, 124, 255, 0.25);
   border-radius: 28px;
   background: color-mix(in srgb, var(--bg-composer) 92%, transparent);
@@ -1237,9 +1237,9 @@ html[data-theme="obsidian"] #view-chat:has(#emptyState:not([hidden])) .composer-
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.26), 0 0 0 2px color-mix(in srgb, var(--accent) 12%, transparent);
 }
 html[data-theme="obsidian"] #view-chat:has(#emptyState:not([hidden])) .composer-box textarea {
-  min-height: 40px;
-  padding: 10px 8px;
-  font-size: 0.94rem;
+  min-height: 34px;
+  padding: 7px 8px;
+  font-size: 0.9rem;
 }
 html[data-theme="obsidian"] .composer-box {
   border-color: rgba(140, 124, 255, 0.25);
@@ -1280,13 +1280,16 @@ html[data-theme="obsidian"] .user-bubble {
   .topbar {
     padding-inline: 12px;
   }
-  #view-chat:has(#emptyState:not([hidden])) .composer-box {
-    min-height: 58px;
-    padding: 7px 8px;
+  html[data-theme="obsidian"] #view-chat:has(#emptyState:not([hidden])) .hero-title {
+    font-size: clamp(1.45rem, 6vw, 1.75rem);
   }
-  #view-chat:has(#emptyState:not([hidden])) .composer-box textarea {
-    min-height: 38px;
-    padding-block: 9px;
+  #view-chat:has(#emptyState:not([hidden])) .composer-box {
+    min-height: 52px;
+    padding: 5px 7px;
+  }
+  html[data-theme="obsidian"] #view-chat:has(#emptyState:not([hidden])) .composer-box textarea {
+    min-height: 34px;
+    padding-block: 7px;
   }
 }
 
