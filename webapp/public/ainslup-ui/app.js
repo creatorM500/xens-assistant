@@ -93,7 +93,6 @@
     menuClearHistoryBtn: document.getElementById('menuClearHistoryBtn'),
     currentChatTitle: document.getElementById('currentChatTitle'),
     tempChatBtn: document.getElementById('tempChatBtn'),
-    incognitoBadge: document.getElementById('incognitoBadge'),
     chatScroll: document.getElementById('chatScroll'),
     emptyState: document.getElementById('emptyState'),
     heroGreeting: document.getElementById('heroGreeting'),
@@ -575,7 +574,6 @@
     if (!chat) return;
     currentChatId = chat.id;
     isTemporaryChat = false;
-    el.incognitoBadge.hidden = true;
     el.tempChatBtn.classList.remove('active');
     switchView('chat');
     el.currentChatTitle.textContent = chat.title;
@@ -1189,7 +1187,6 @@
     el.tempChatBtn.addEventListener('click', () => {
       isTemporaryChat = !isTemporaryChat;
       el.tempChatBtn.classList.toggle('active', isTemporaryChat);
-      el.incognitoBadge.hidden = !isTemporaryChat;
       state._tempMessages = [];
       startNewChat(true);
       showToast(isTemporaryChat ? 'Modo temporal activo: no se guardará en tu historial' : 'Historial estándar restaurado');
