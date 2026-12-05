@@ -679,9 +679,6 @@
         : '';
       turn.innerHTML = `
         <div class="assistant-row">
-          <div class="assistant-avatar" aria-hidden="true">
-            <svg viewBox="0 0 28 28" fill="none"><path d="M14 4L16.5 11.5L24 14L16.5 16.5L14 24L11.5 16.5L4 14L11.5 11.5L14 4Z" fill="currentColor"/></svg>
-          </div>
           <div class="assistant-content">
             <div class="assistant-meta-line"><strong>AINSLUP</strong><span>· ${escapeHtml(getSelectedModel().name)}</span></div>
             ${thinkingHtml}
@@ -790,7 +787,6 @@
     loader.id = 'activeLoaderTurn';
     loader.innerHTML = `
       <div class="assistant-row">
-        <div class="assistant-avatar"><svg viewBox="0 0 28 28" fill="none"><path d="M14 4L16.5 11.5L24 14L16.5 16.5L14 24L11.5 16.5L4 14L11.5 11.5L14 4Z" fill="currentColor"/></svg></div>
         <div class="assistant-content">
           <div class="assistant-meta-line"><strong>AINSLUP</strong><span>· ${model.name}</span></div>
           <div class="typing-dots"><span></span><span></span><span></span></div>
