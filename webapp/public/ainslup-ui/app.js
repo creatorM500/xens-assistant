@@ -63,8 +63,6 @@
     openSidebarBtn: document.getElementById('openSidebarBtn'),
     brandHomeBtn: document.getElementById('brandHomeBtn'),
     newChatBtn: document.getElementById('newChatBtn'),
-    currentWorkspaceBtn: document.getElementById('currentWorkspaceBtn'),
-    workspaceLabel: document.getElementById('workspaceLabel'),
     historyList: document.getElementById('historyList'),
     toggleHistoryBtn: document.getElementById('toggleHistoryBtn'),
     openSearchModalBtn: document.getElementById('openSearchModalBtn'),
@@ -545,7 +543,7 @@
     document.querySelectorAll('.view-section').forEach(sec => {
       sec.hidden = sec.id !== `view-${viewName}`;
     });
-    document.querySelectorAll('.nav-item[data-view], .workspace-pill[data-view]').forEach(btn => {
+    document.querySelectorAll('.nav-item[data-view]').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.view === viewName);
     });
     closeMobileSidebar();
@@ -569,7 +567,6 @@
     switchView('chat');
     updateWelcomeGreeting();
     el.currentChatTitle.textContent = isTemporaryChat ? 'Chat temporal' : 'Nueva conversación';
-    el.workspaceLabel.textContent = isTemporaryChat ? 'Sesión temporal' : 'Conversación actual';
     el.messagesList.innerHTML = '';
     el.messagesList.hidden = true;
     el.emptyState.hidden = false;
@@ -586,7 +583,6 @@
     el.tempChatBtn.classList.remove('active');
     switchView('chat');
     el.currentChatTitle.textContent = chat.title;
-    el.workspaceLabel.textContent = chat.title;
     if (chat.modelId) {
       state.selectedModelId = normalizeModeId(chat.modelId);
       renderModelSelector();
@@ -754,7 +750,6 @@
       chat.updatedAt = Date.now();
       chat.modelId = state.selectedModelId;
       el.currentChatTitle.textContent = chat.title;
-      el.workspaceLabel.textContent = chat.title;
     }
 
     const userMsg = { role: 'user', text, attachments, time: Date.now() };
@@ -1067,7 +1062,7 @@
     el.sidebarOverlay.addEventListener('click', closeMobileSidebar);
     el.newChatBtn.addEventListener('click', () => startNewChat(true));
     el.brandHomeBtn.addEventListener('click', (e) => { e.preventDefault(); startNewChat(true); });
-    document.querySelectorAll('.nav-item[data-view], .workspace-pill[data-view]').forEach(btn => {
+    document.querySelectorAll('.nav-item[data-view]').forEach(btn => {
       btn.addEventListener('click', () => switchView(btn.dataset.view));
     });
     el.toggleHistoryBtn.addEventListener('click', () => {

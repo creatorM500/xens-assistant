@@ -111,17 +111,7 @@ html[data-theme="obsidian"] .new-chat-btn:hover {
 .nav-item:hover, .nav-item.active { background: var(--bg-hover); color: var(--text-primary); }
 .nav-badge { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-light); margin-left: auto; display: none; }
 .nav-badge.visible { display: block; }
-.sidebar-section { margin-bottom: 16px; }
 .section-label { font-size: 0.68rem; font-weight: 600; letter-spacing: 0.08em; color: var(--text-muted); padding: 0 10px 7px; }
-.workspace-pill {
-  width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 12px;
-  border-radius: var(--radius-sm); background: rgba(255, 255, 255, 0.045);
-  border: 1px solid var(--border-subtle); color: var(--text-primary);
-  font-size: 0.85rem; font-weight: 500; text-align: left;
-}
-.workspace-pill span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pulse-ring { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--text-secondary); flex-shrink: 0; }
-.workspace-pill.active .pulse-ring { border-color: var(--accent-light); background: var(--accent-soft); }
 .sidebar-history-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .history-header { display: flex; align-items: center; justify-content: space-between; padding-right: 4px; }
 .history-header .section-label { padding-bottom: 0; }
@@ -544,7 +534,6 @@ kbd { font-family: var(--font-mono); font-size: 0.72rem; padding: 3px 7px; borde
   .mobile-menu-btn { display: inline-grid; width: 44px; height: 44px; flex: 0 0 44px; }
   .sidebar .circle-btn { width: 44px; height: 44px; }
   .sidebar .nav-item,
-  .sidebar .workspace-pill,
   .sidebar .new-chat-btn { min-height: 44px; }
   .history-header .icon-btn { width: 40px; height: 40px; }
   .history-item { min-height: 42px; }
@@ -1223,17 +1212,6 @@ html[data-theme="obsidian"] .nav-item:hover,
 html[data-theme="obsidian"] .nav-item.active {
   background: var(--accent-soft);
 }
-html[data-theme="obsidian"] .workspace-pill {
-  background: rgba(255, 255, 255, 0.045);
-  border-color: var(--border-subtle);
-}
-html[data-theme="obsidian"] .workspace-pill:hover {
-  background: var(--bg-hover);
-}
-html[data-theme="obsidian"] .workspace-pill.active .pulse-ring {
-  border-color: var(--accent-light);
-  background: var(--accent-soft);
-}
 html[data-theme="obsidian"] .main-area {
   background:
     radial-gradient(circle at 50% 18%, rgba(109, 94, 252, 0.055), transparent 52%),
@@ -1424,27 +1402,10 @@ html[data-theme="obsidian"] .nav-item.active {
 html[data-theme="obsidian"] .nav-item.active svg {
   color: var(--accent-light);
 }
-html[data-theme="obsidian"] .sidebar-section {
-  margin-bottom: 12px;
-}
 html[data-theme="obsidian"] .section-label {
   padding-left: 11px;
   font-size: 0.65rem;
   letter-spacing: 0.075em;
-}
-html[data-theme="obsidian"] .workspace-pill {
-  min-height: 38px;
-  padding: 8px 11px;
-  border-radius: 10px;
-  color: #d4d2dc;
-}
-html[data-theme="obsidian"] .workspace-pill.active {
-  background: rgba(255, 255, 255, 0.045);
-  border-color: transparent;
-}
-html[data-theme="obsidian"] .workspace-pill.active .pulse-ring {
-  border-color: var(--accent-light);
-  background: var(--accent-soft);
 }
 html[data-theme="obsidian"] .history-header .section-label {
   font-size: 0.65rem;
@@ -1495,15 +1456,8 @@ html[data-theme="obsidian"] .nav-item {
   min-height: 33px;
   padding-block: 5px;
 }
-html[data-theme="obsidian"] .sidebar-section {
-  margin-bottom: 6px;
-}
 html[data-theme="obsidian"] .section-label {
   padding-bottom: 4px;
-}
-html[data-theme="obsidian"] .workspace-pill {
-  min-height: 34px;
-  padding-block: 6px;
 }
 html[data-theme="obsidian"] .history-header .icon-btn {
   width: 28px;
