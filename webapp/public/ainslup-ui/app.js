@@ -75,7 +75,6 @@
     popoverUserEmail: document.getElementById('popoverUserEmail'),
     authStatus: document.getElementById('authStatus'),
     authPlanChip: document.getElementById('authPlanChip'),
-    connectionBadge: document.getElementById('connectionBadge'),
     connectionStatusText: document.getElementById('connectionStatusText'),
     menuConnectBtn: document.getElementById('menuConnectBtn'),
     menuLogoutBtn: document.getElementById('menuLogoutBtn'),
@@ -95,7 +94,6 @@
     currentChatTitle: document.getElementById('currentChatTitle'),
     tempChatBtn: document.getElementById('tempChatBtn'),
     incognitoBadge: document.getElementById('incognitoBadge'),
-    topModelName: document.getElementById('topModelName'),
     chatScroll: document.getElementById('chatScroll'),
     emptyState: document.getElementById('emptyState'),
     heroGreeting: document.getElementById('heroGreeting'),
@@ -235,7 +233,6 @@
     el.authStatus.textContent = email || 'Sin iniciar sesión';
     el.popoverUserEmail.textContent = email || 'Conecta tu cuenta AINSLUP';
     el.authPlanChip.textContent = email ? 'CLOUD' : 'LOCAL';
-    el.connectionBadge.textContent = email ? 'Conectado' : 'Sin conectar';
     el.connectionStatusText.textContent = email ? `Chat conectado como ${email}` : 'Inicia sesión para conversar con AINSLUP';
     el.menuConnectBtn.hidden = Boolean(email);
     el.menuLogoutBtn.hidden = !email;
@@ -495,7 +492,6 @@
 
   function renderModelSelector() {
     const selected = getSelectedModel();
-    el.topModelName.textContent = selected.shortName;
     el.composerModelLabel.textContent = selected.shortName;
     const level = Math.max(1, Math.min(5, Number(state.reasoningLevel) || 4));
     el.reasoningLevelSlider.value = String(level);

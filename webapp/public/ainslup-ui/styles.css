@@ -160,19 +160,6 @@ html[data-theme="obsidian"] .new-chat-btn:hover {
 .topbar-right { display: flex; align-items: center; gap: 10px; }
 .ghost-pill { width: auto; padding: 0 10px; height: 32px; gap: 6px; font-size: 0.8rem; border-radius: 999px; border: 1px solid transparent; display: inline-flex; align-items: center; }
 .ghost-pill.active { background: var(--accent-soft); border-color: rgba(140, 124, 255, 0.35); color: var(--accent-light); }
-.status-cluster { position: relative; display: flex; align-items: center; gap: 6px; padding: 4px 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.025); border: 1px solid var(--border-subtle); }
-.cluster-pill {
-  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px;
-  border-radius: 999px; background: var(--bg-surface); border: 1px solid var(--border-default);
-  font-size: 0.78rem; font-weight: 500; color: var(--text-primary); transition: border-color 0.15s, background 0.15s;
-}
-.cluster-pill:hover { border-color: var(--border-strong); background: var(--bg-elevated); }
-.cluster-pill svg { width: 13px; height: 13px; color: var(--text-secondary); }
-.status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--status-green); box-shadow: 0 0 8px rgba(97, 209, 144, 0.6); }
-#topModelBadge .status-dot { background: var(--text-muted); box-shadow: none; }
-#topModelBadge { cursor: default; transition: none; }
-#topModelBadge:hover { border-color: var(--border-default); background: var(--bg-surface); }
-.preview-status { color: var(--text-secondary); }
 .usage-pill { color: var(--text-secondary); font-size: 0.74rem; letter-spacing: 0.03em; }
 .workspace-split { flex: 1; min-height: 0; display: flex; overflow: hidden; }
 .workspace-primary { flex: 1; min-width: 0; display: flex; flex-direction: column; height: 100%; }
@@ -556,8 +543,6 @@ kbd { font-family: var(--font-mono); font-size: 0.72rem; padding: 3px 7px; borde
   .tone-grid { grid-template-columns: 1fr; }
   .topbar { padding: 0 12px; }
   .topbar-right { gap: 4px; }
-  .status-cluster { gap: 3px; padding: 3px; }
-  .preview-status { display: none; }
   .subview { padding: 18px 14px; }
   .subview-header { align-items: flex-start; flex-direction: column; }
   .image-studio-bar input { min-width: 100%; }
@@ -1223,30 +1208,6 @@ html[data-theme="obsidian"] .main-area {
 .free-beta-badge {
   display: inline-flex;
 }
-.status-cluster {
-  gap: 5px;
-  padding: 4px 5px;
-  background: rgba(255, 255, 255, 0.025);
-  border-color: var(--border-subtle);
-}
-.cluster-pill,
-.cluster-pill:hover {
-  border-color: var(--border-default);
-  background: var(--bg-surface);
-}
-.cluster-pill:hover {
-  color: var(--text-primary);
-}
-.cluster-pill.preview-status {
-  padding-inline: 11px;
-  color: var(--text-secondary);
-  font-size: 0.74rem;
-}
-.status-dot {
-  width: 6px;
-  height: 6px;
-  box-shadow: 0 0 8px rgba(97, 209, 144, 0.6);
-}
 html[data-theme="obsidian"] #view-chat:has(#emptyState:not([hidden]))::before {
   background: radial-gradient(
     ellipse 56% 50% at 50% 46%,
@@ -1319,9 +1280,6 @@ html[data-theme="obsidian"] .user-bubble {
 @media (max-width: 640px) {
   .topbar {
     padding-inline: 12px;
-  }
-  .cluster-pill.preview-status {
-    display: none;
   }
   #view-chat:has(#emptyState:not([hidden])) .composer-box {
     min-height: 58px;
