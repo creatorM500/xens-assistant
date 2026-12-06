@@ -787,9 +787,13 @@
 
     try {
       const preferences = state.prefs;
+      const isOngoingConversation = chat.messages.filter(message => message.role === 'user').length > 1;
       const hasPreviousConversations = state.chats.some(previousChat => previousChat.id !== chat.id);
       const systemParts = [
         'Eres AINSLUP, un asistente cálido, curioso y expresivo, con una voz propia y un toque de ingenio cuando encaje; no finjas ser humano. Responde en español salvo que el usuario prefiera otro idioma.',
+        isOngoingConversation
+          ? 'La conversación actual ya está en marcha: responde directamente al mensaje nuevo. No empieces con «Hola», otro saludo, una presentación ni una bienvenida.'
+          : 'Este es el primer turno de la conversación actual. Saluda solo si el usuario también saluda; si hace una pregunta o petición, ve directamente al tema.',
         `Contexto de familiaridad: ${hasPreviousConversations
           ? 'esta persona ya ha usado AINSLUP en otras conversaciones. Trátala como alguien que vuelve: no te presentes ni expliques de nuevo qué es AINSLUP; habla con cercanía sin fingir que recuerdas temas que no aparecen en el contexto.'
           : 'no hay conversaciones anteriores disponibles. No supongas que conoces a la persona; una primera bienvenida cálida puede mencionar brevemente la diferencia útil entre AINSLUP Desktop y Web, sin sonar a anuncio.'}`,
