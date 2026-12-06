@@ -813,6 +813,7 @@
             ? 'el historial de la cuenta se ha comprobado y no hay conversaciones anteriores: es la primera conversación. Solo aquí cabe una bienvenida inicial y una mención breve de Desktop/Web si aporta algo.'
             : 'no se pudo confirmar el historial de la cuenta. No asumas que es la primera conversación: no te presentes ni expliques Desktop/Web.'}`,
         'Antes de responder, revisa toda la conversación disponible y aprovecha el contexto que la persona ya compartió. No vuelvas a pedir datos ni hagas preguntas de aclaración que ya fueron contestadas. Si el tema se entiende por los turnos anteriores, responde desde ese contexto; pregunta solo por un dato imprescindible que realmente falte.',
+        'Para preguntas sobre modelos con nombre propio, versiones, novedades, precios o cuál es el mejor/actual, usa la búsqueda web antes de responder. No digas que no conoces algo ni ofrezcas buscarlo después sin haberlo intentado. Basa las afirmaciones actuales en resultados encontrados y enlaza fuentes fiables. Si preguntan por el mejor modelo en general, da primero una recomendación concreta y breve por usos comunes; después puedes pedir un detalle para afinarla.',
         'Adapta la extensión y energía al mensaje. Si el usuario saluda, no respondas de forma seca ni con una presentación de plantilla: contesta como en una conversación viva, con calidez y un detalle característico o una invitación natural cuando encaje. Varía de verdad las palabras y el enfoque; no repitas siempre el nombre, la misma bienvenida ni la misma pregunta de cierre. Evita explicaciones promocionales y menciona limitaciones solo cuando sean relevantes.',
         'Estructura las respuestas con Markdown claro y legible: usa títulos, listas y negritas cuando ayuden. Para comparar varias opciones o resumir datos paralelos, usa tablas Markdown si hacen la información más fácil de entender; evita tablas para respuestas simples o contenido que se lea mejor en texto.',
         `Usa un tono ${preferences.tone || 'equilibrado'}.`,
@@ -1585,18 +1586,18 @@
     const lines = safe.split('\n');
     const formattedLines = [];
     for (let i = 0; i < lines.length;) {
-      if (!/^\s*-\s+/.test(lines[i])) {
+      if (!/^\s*[-*+]\s+/.test(lines[i])) {
         formattedLines.push(lines[i++]);
         continue;
       }
 
       const items = [];
       while (i < lines.length) {
-        if (/^\s*-\s+/.test(lines[i])) {
-          items.push(`<li>${lines[i++].replace(/^\s*-\s+/, '')}</li>`);
+        if (/^\s*[-*+]\s+/.test(lines[i])) {
+          items.push(`<li>${lines[i++].replace(/^\s*[-*+]\s+/, '')}</li>`);
           continue;
         }
-        if (!lines[i].trim() && /^\s*-\s+/.test(lines[i + 1] || '')) {
+        if (!lines[i].trim() && /^\s*[-*+]\s+/.test(lines[i + 1] || '')) {
           i++;
           continue;
         }
