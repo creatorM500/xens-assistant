@@ -43,6 +43,7 @@
 
   let state = loadState();
   let remoteChatsReady = false;
+  let remoteChatsPromise = null;
   let remoteSyncTimer = null;
   let authUser = null;
   let authReadyPromise = null;
@@ -305,7 +306,7 @@
         authUser = null;
       }
       updateAuthUI();
-      if (authUser?.id) void loadRemoteChats();
+      if (authUser?.id) void ensureRemoteChatsLoaded();
       return authUser;
     })();
     try {
@@ -415,6 +416,16 @@
       console.error('No se pudo cargar el historial remoto', error);
       showToast('No se pudo cargar el historial sincronizado. Se conserva el historial local.');
     }
+  }
+
+  function ensureRemoteChatsLoaded() {
+    if (remoteChatsReady || !authUser?.id) return Promise.resolve();
+    if (!remoteChatsPromise) {
+      remoteChatsPromise = loadRemoteChats().finally(() => {
+        remoteChatsPromise = null;
+      });
+    }
+    return remoteChatsPromise;
   }
 
   function init() {
@@ -715,6 +726,7 @@
     }
     isPreparingSend = true;
     if (!authUser) await initializeAuth();
+    if (authUser?.id && !remoteChatsReady) await ensureRemoteChatsLoaded();
     isPreparingSend = false;
     if (!authUser) {
       pendingSendAfterAuth = true;
@@ -789,6 +801,7 @@
       const preferences = state.prefs;
       const isOngoingConversation = chat.messages.filter(message => message.role === 'user').length > 1;
       const hasPreviousConversations = state.chats.some(previousChat => previousChat.id !== chat.id);
+      const accountHistoryLoaded = remoteChatsReady;
       const systemParts = [
         'Eres AINSLUP, un asistente cálido, curioso y expresivo, con una voz propia y un toque de ingenio cuando encaje; no finjas ser humano. Responde en español salvo que el usuario prefiera otro idioma.',
         isOngoingConversation
@@ -796,7 +809,9 @@
           : 'Este es el primer turno de la conversación actual. Saluda solo si el usuario también saluda; si hace una pregunta o petición, ve directamente al tema.',
         `Contexto de familiaridad: ${hasPreviousConversations
           ? 'esta persona ya ha usado AINSLUP en otras conversaciones. Trátala como alguien que vuelve: no te presentes ni expliques de nuevo qué es AINSLUP; habla con cercanía sin fingir que recuerdas temas que no aparecen en el contexto.'
-          : 'no hay conversaciones anteriores disponibles. No supongas que conoces a la persona; una primera bienvenida cálida puede mencionar brevemente la diferencia útil entre AINSLUP Desktop y Web, sin sonar a anuncio.'}`,
+          : accountHistoryLoaded
+            ? 'el historial de la cuenta se ha comprobado y no hay conversaciones anteriores: es la primera conversación. Solo aquí cabe una bienvenida inicial y una mención breve de Desktop/Web si aporta algo.'
+            : 'no se pudo confirmar el historial de la cuenta. No asumas que es la primera conversación: no te presentes ni expliques Desktop/Web.'}`,
         'Antes de responder, revisa toda la conversación disponible y aprovecha el contexto que la persona ya compartió. No vuelvas a pedir datos ni hagas preguntas de aclaración que ya fueron contestadas. Si el tema se entiende por los turnos anteriores, responde desde ese contexto; pregunta solo por un dato imprescindible que realmente falte.',
         'Adapta la extensión y energía al mensaje. Si el usuario saluda, no respondas de forma seca ni con una presentación de plantilla: contesta como en una conversación viva, con calidez y un detalle característico o una invitación natural cuando encaje. Varía de verdad las palabras y el enfoque; no repitas siempre el nombre, la misma bienvenida ni la misma pregunta de cierre. Evita explicaciones promocionales y menciona limitaciones solo cuando sean relevantes.',
         'Estructura las respuestas con Markdown claro y legible: usa títulos, listas y negritas cuando ayuden. Para comparar varias opciones o resumir datos paralelos, usa tablas Markdown si hacen la información más fácil de entender; evita tablas para respuestas simples o contenido que se lea mejor en texto.',
